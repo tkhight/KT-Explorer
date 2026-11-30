@@ -11,6 +11,8 @@ try {
     Move-To $d
 
     # ── 安全確認: 選択中のツリー項目が、テスト用フォルダであること(F2 の入力欄の中身で確かめる)
+    # %TEMP% にフォルダが数千あると、ツリーが移動先を選ぶまでに時間がかかるので、現れるまで待つ
+    [void](Wait-Until { [bool](Get-SelectedTreeItem) } 15000 300)
     $sel = Get-SelectedTreeItem
     if (-not $sel) { Stop-Test 'no selected tree item' }
     $sel.SetFocus(); Start-Sleep -Milliseconds 400
