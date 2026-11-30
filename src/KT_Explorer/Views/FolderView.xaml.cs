@@ -720,7 +720,7 @@ public partial class FolderView : UserControl
             if (sel.Any(s => s.IsDirectory)) Add("フォルダーのサイズを計算(_Z)", () => vm.CalculateFolderSizes(sel, recalculate: true));
             Add("パスをコピー(_A)", () => CopyPathText(sel.Select(s => s.FullPath)));
             if (single is { IsDirectory: true }) Add("ここでターミナルを開く(_I)", () => FolderActions.OpenTerminal(single.FullPath));
-            Add("プロパティ(_R)", () => ShowProperties(sel[0].FullPath));
+            Add("プロパティ(_R)", () => FolderActions.ShowProperties(sel.Select(s => s.FullPath).ToList()));
         }
         else
         {

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using IDataObject = System.Runtime.InteropServices.ComTypes.IDataObject;
 using System.Windows;
 using System.Windows.Interop;
 
@@ -20,6 +21,57 @@ public static class FolderActions
         if (!SHObjectProperties(owner, SHOP_FILEPATH, path, null))
             MessageBox.Show($"プロパティを表示できませんでした。\n{path}", "KT_Explorer", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
+
+    /// <summary>
+    /// 選んだ項目のプロパティ。1 つならその項目の画面、2 つ以上なら、サイズや数を合計した 1 つの画面(エクスプローラーと同じ)。
+    /// 検索結果のように、別々のフォルダの項目が混ざっていてもよい。
+    /// </summary>
+    public static void ShowProperties(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 1) { ShowProperties(paths[0]); return; }
+        if (paths.Count == 0) return;
+
+        var pidls = new List<IntPtr>();
+        try
+        {
+            foreach (var path in paths)
+            {
+                Marshal.ThrowExceptionForHR(SHParseDisplayName(path, IntPtr.Zero, out var pidl, 0, out _));
+                pidls.Add(pidl);
+            }
+            Marshal.ThrowExceptionForHR(SHCreateShellItemArrayFromIDLists((uint)pidls.Count, pidls.ToArray(), out var items));
+            var handler = BHID_DataObject;
+            var iid = typeof(IDataObject).GUID;
+            Marshal.ThrowExceptionForHR(items.BindToHandler(IntPtr.Zero, ref handler, ref iid, out var data));
+            Marshal.ThrowExceptionForHR(SHMultiFileProperties((IDataObject)data, 0));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"プロパティを表示できませんでした。\n{ex.Message}", "KT_Explorer", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            foreach (var pidl in pidls) Marshal.FreeCoTaskMem(pidl);
+        }
+    }
+
+    private static readonly Guid BHID_DataObject = new("B8C0BD9F-ED24-455C-83E6-D5390C4FE8C4");
+
+    [ComImport, Guid("b63ea76d-1f85-456f-a19c-48159efa858b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItemArray
+    {
+        // 使うのは、最初のメソッドだけ
+        [PreserveSig] int BindToHandler(IntPtr pbc, ref Guid bhid, ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object ppv);
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHParseDisplayName(string name, IntPtr bindContext, out IntPtr pidl, uint sfgaoIn, out uint sfgaoOut);
+
+    [DllImport("shell32.dll")]
+    private static extern int SHCreateShellItemArrayFromIDLists(uint count, IntPtr[] pidls, out IShellItemArray items);
+
+    [DllImport("shell32.dll")]
+    private static extern int SHMultiFileProperties(IDataObject data, uint flags);
 
     private const uint SHOP_FILEPATH = 0x2;
 

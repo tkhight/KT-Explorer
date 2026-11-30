@@ -209,8 +209,9 @@ public partial class MainWindow : Window
     private void MenuProperties_Click(object sender, RoutedEventArgs e)
     {
         if (Target == null) return;
-        // 選択が 1 つならその項目の、それ以外は表示中のフォルダのプロパティ
-        FolderActions.ShowProperties(Target.Selection.Count == 1 ? Target.Selection[0].FullPath : Target.Path);
+        // 選択があればその項目の(2 つ以上なら合計の)、無ければ表示中のフォルダのプロパティ
+        if (Target.Selection.Count == 0) FolderActions.ShowProperties(Target.Path);
+        else FolderActions.ShowProperties(Target.Selection.Select(s => s.FullPath).ToList());
     }
 
     private void MenuExit_Click(object sender, RoutedEventArgs e) => ExitApp();
