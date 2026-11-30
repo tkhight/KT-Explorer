@@ -73,6 +73,15 @@ public static class KtWin {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   public static uint ForegroundPid() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid; }
+  [DllImport("imm32.dll")] public static extern IntPtr ImmGetDefaultIMEWnd(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  // 前面のウィンドウの日本語入力(IME)が開いていれば閉じる(WM_IME_CONTROL の IMC_GETOPENSTATUS=5 / IMC_SETOPENSTATUS=6)。開いていたら true
+  public static bool CloseIme() {
+    IntPtr ime = ImmGetDefaultIMEWnd(GetForegroundWindow());
+    if (SendMessage(ime, 0x283, (IntPtr)5, IntPtr.Zero) == IntPtr.Zero) return false;
+    SendMessage(ime, 0x283, (IntPtr)6, IntPtr.Zero);
+    return true;
+  }
 }
 "@
     }
@@ -171,8 +180,10 @@ function Get-Text($el) {
 }
 
 # SendKeys の特殊文字をエスケープして、そのまま入力する
+# 日本語入力がオンのままだと、半角の文字がローマ字として変換中になり、入力欄に入らない(パスが途中で止まる)ので、先に閉じる
 function Send-Text([string]$t) {
     Assert-AppForeground
+    if ([KtWin]::CloseIme()) { Write-Host '   (the Japanese IME was on; turned off before typing)'; Start-Sleep -Milliseconds 150 }
     $esc = [regex]::Replace($t, '[+^%~(){}\[\]]', { param($m) '{' + $m.Value + '}' })
     [System.Windows.Forms.SendKeys]::SendWait($esc)
 }
