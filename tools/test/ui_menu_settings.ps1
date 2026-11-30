@@ -61,7 +61,7 @@ try {
         Check "View menu has '$n'" ([bool](Find-AppMenuItem $n))
     }
     Check 'View menu no longer has the mouse-gesture item' (-not (Find-AppMenuItem 'マウスジェスチャ(右ドラッグ)'))
-    # 切り替え: フォルダーを先頭にまとめる(既定はオン → オフ)
+    # 切り替え: フォルダーを先頭にまとめる(いまの設定から、反対へ)
     $before = Toggle-State 'フォルダーを先頭にまとめる'
     (Find-AppMenuItem 'フォルダーを先頭にまとめる').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700
     $after = Toggle-State 'フォルダーを先頭にまとめる'

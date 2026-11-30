@@ -209,8 +209,9 @@ public partial class MainWindow : Window
     private void MenuProperties_Click(object sender, RoutedEventArgs e)
     {
         if (Target == null) return;
-        // 選択が 1 つならその項目の、それ以外は表示中のフォルダのプロパティ
-        FolderActions.ShowProperties(Target.Selection.Count == 1 ? Target.Selection[0].FullPath : Target.Path);
+        // 選択があればその項目の(2 つ以上なら合計の)、無ければ表示中のフォルダのプロパティ
+        if (Target.Selection.Count == 0) FolderActions.ShowProperties(Target.Path);
+        else FolderActions.ShowProperties(Target.Selection.Select(s => s.FullPath).ToList());
     }
 
     private void MenuExit_Click(object sender, RoutedEventArgs e) => ExitApp();
@@ -1179,6 +1180,15 @@ public partial class MainWindow : Window
     {
         if (sender is not FrameworkElement fe || fe.DataContext is not TabBase tab) return;
 
+        // Shift+右クリック: タブのメニューを出さず、Windows 標準のメニュー(SVN などの拡張項目つき)を直接出す(一覧・ツリーと同じ)
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0
+            && (tab as FolderTabViewModel ?? (tab as PaneTabViewModel)?.ActivePane) is { } direct)
+        {
+            e.Handled = true;
+            ShowTabShellMenuLater(tab, direct, extended: true);
+            return;
+        }
+
         var menu = new ContextMenu();
         var move = new MenuItem { Header = "グループへ移動" };
         foreach (var g in _vm.Groups)
@@ -1212,6 +1222,8 @@ public partial class MainWindow : Window
         var reopen = new MenuItem { Header = "閉じたタブを開き直す", InputGestureText = "Ctrl+Shift+T", IsEnabled = _vm.CanReopenClosedTab };
         reopen.Click += (_, _) => _vm.ReopenClosedTabCommand.Execute(null);
         menu.Items.Add(reopen);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(TabShellMenuItem(tab));
         // メニューは自分で開く。ContextMenu プロパティに設定して WPF に開かせると、WPF のメニュー表示処理は
         // このハンドラーより先に走るため、1回目は何も出ず、2回目には前回の古いメニューが出てしまう。
         e.Handled = true;
@@ -1219,7 +1231,77 @@ public partial class MainWindow : Window
         menu.Placement = e.CursorLeft < 0
             ? System.Windows.Controls.Primitives.PlacementMode.Bottom
             : System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        Views.MenuKeys.DisableIme(menu);
         menu.IsOpen = true;
+    }
+
+    // ───────── タブの Windows 標準メニュー(SVN などのシェル拡張を使う) ─────────
+
+    /// <summary>タブのメニューの「その他のオプション」。ペインタブは、どのペインのフォルダかを選ぶ。</summary>
+    private MenuItem TabShellMenuItem(TabBase tab)
+    {
+        var item = new MenuItem { Header = "その他のオプション(_X)", InputGestureText = "Shift+右クリック" };
+        if (tab is FolderTabViewModel folder)
+            item.Click += (_, _) => ShowTabShellMenuLater(tab, folder, extended: false);
+        else if (tab is PaneTabViewModel pane)
+        {
+            item.InputGestureText = "";
+            foreach (var p in pane.Panes)
+            {
+                // "_" はメニューではショートカットキーの指定になるので重ねる
+                var child = new MenuItem { Header = (string.IsNullOrEmpty(p.Title) ? p.Path : p.Title).Replace("_", "__"), ToolTip = p.Path };
+                var target = p;
+                child.Click += (_, _) => ShowTabShellMenuLater(tab, target, extended: false);
+                item.Items.Add(child);
+            }
+        }
+        else item.IsEnabled = false;
+        return item;
+    }
+
+    private void ShowTabShellMenuLater(TabBase tab, FolderTabViewModel folder, bool extended) =>
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => ShowTabShellMenu(tab, folder, extended));
+
+    private void ShowTabShellMenu(TabBase tab, FolderTabViewModel folder, bool extended)
+    {
+        string path = folder.Path;
+        if (!System.IO.Directory.Exists(path)) return;
+        bool canModify = CanModifyFolder(path);
+        try
+        {
+            ShellContextMenu.Show(WindowHandle, new[] { path }, null, extended, verb =>
+            {
+                // 標準の画面を前提とする動詞は、KT_Explorer 自身の処理に置き換える(ツリーと同じ。開く=そのタブを表示)
+                switch (verb.ToLowerInvariant())
+                {
+                    case "open":
+                        _vm.SelectedTab = tab;
+                        return true;
+                    case "rename" when canModify:
+                        RenameFolderByDialog(path);
+                        return true;
+                    case "delete" when canModify:
+                        DeleteFolderToRecycleBin(path);
+                        return true;
+                    default:
+                        return false;
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Windows 標準のメニューを表示できませんでした。\n{ex.Message}", "KT_Explorer",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void RenameFolderByDialog(string path)
+    {
+        string name = System.IO.Path.GetFileName(path.TrimEnd('\\'));
+        string? input = InputDialog.Ask(this, "名前の変更", "新しい名前:", name);
+        if (input == null) return;
+        input = input.Trim();
+        if (input.Length > 0 && input != name) RenameFolderOnDisk(path.TrimEnd('\\'), input);
     }
 
     // ───────── ファイルのドロップ先(ツリー / タブ) ─────────
@@ -1454,7 +1536,11 @@ public partial class MainWindow : Window
         string newName = node.EditName.Trim();
         if (newName.Length == 0 || newName == node.Name) return;
 
-        string path = node.FullPath.TrimEnd('\\');
+        RenameFolderOnDisk(node.FullPath.TrimEnd('\\'), newName);
+    }
+
+    private void RenameFolderOnDisk(string path, string newName)
+    {
         _vm.PauseWatching(path); // 開いているタブの監視を止める(監視中のフォルダは名前を変えられない)
         try
         {
@@ -1485,9 +1571,11 @@ public partial class MainWindow : Window
     /// <summary>ドライブのルートなど、親を持たないものは、名前の変更・削除の対象にしない。</summary>
     private static bool CanModifyFolder(string path) => System.IO.Directory.GetParent(path.TrimEnd('\\')) != null;
 
-    private void TreeDelete(TreeNodeViewModel node)
+    private void TreeDelete(TreeNodeViewModel node) => DeleteFolderToRecycleBin(node.FullPath);
+
+    private void DeleteFolderToRecycleBin(string folder)
     {
-        string path = node.FullPath.TrimEnd('\\');
+        string path = folder.TrimEnd('\\');
         _vm.PauseWatching(path); // 開いているタブの監視を止める(監視中のフォルダは削除できない)
         var result = FileOperationService.Delete(new List<string> { path }, toRecycleBin: true, WindowHandle);
         if (result == FileOperationService.Result.Failed)

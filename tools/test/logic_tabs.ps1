@@ -195,6 +195,14 @@ try {
     $refs = if (Test-Path -LiteralPath $page) { @([regex]::Matches((Get-Content -LiteralPath $page -Raw), 'src="(images/[^"]+)"') | ForEach-Object { $_.Groups[1].Value }) } else { @() }
     Check "usage page: next to the exe, with every image it refers to ($($refs.Count) images)" (($refs.Count -ge 6) -and -not ($refs | Where-Object { -not (Test-Path -LiteralPath (Join-Path $build $_)) }))
 
+    # ── フォルダーを先頭にまとめる: 初めて使うときはオフ(フォルダーとファイルを混ぜて並べる)。保存した「オン」は、そのまま
+    $AST0 = $asm.GetType('KT_Explorer.Services.AppState')
+    $ffOn = [Activator]::CreateInstance($AST0); $ffOn.FoldersFirst = $true
+    $ffNew = -not [Activator]::CreateInstance($AST0).FoldersFirst
+    $ffKept = [Activator]::CreateInstance($MVM, [object[]]@($ffOn)).ToState().FoldersFirst
+    [void][Activator]::CreateInstance($MVM, [object[]]@([Activator]::CreateInstance($AST0)))   # 後の確認のために、既定の状態へ戻す
+    Check 'folders first: off by default, a saved "on" is kept' ($ffNew -and $ffKept)
+
     # ── 開いた Explorer の取り込み: 初めて使うときはオフ。保存した設定は、そのまま
     $AST = $asm.GetType('KT_Explorer.Services.AppState')
     $fresh = [Activator]::CreateInstance($AST)

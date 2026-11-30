@@ -76,7 +76,7 @@ public sealed class AppState
     public bool SortDescending { get; set; }
 
     /// <summary>フォルダを、並び順にかかわらず先頭にまとめる。</summary>
-    public bool FoldersFirst { get; set; } = true;
+    public bool FoldersFirst { get; set; }
 
     /// <summary>一覧を開いたとき、フォルダの合計サイズを自動で計算する(重いので既定はオフ)。</summary>
     public bool AutoFolderSize { get; set; }

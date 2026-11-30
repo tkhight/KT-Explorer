@@ -43,6 +43,7 @@ try {
     $list = List-Of $rows[0]
     $row = $rows[0].Current.BoundingRectangle
     $listLeft = $list.Current.BoundingRectangle.X
+    $margin = [int]($row.X - $listLeft)            # 左の余白の幅
     $left = [int]($row.X - 7)                      # 左の余白
     $dateX = [int]($row.X + 280 + 30)              # 更新日時の列
     $nameX = [int]($row.X + 30)                    # 名前の文字の上
@@ -104,10 +105,14 @@ try {
     $items = Rows 'ListItem'
     if ($items.Count -lt 6) { $items = Rows 'DataItem' }
     if ($items.Count -lt 6) { Stop-Test "icon view items not found ($($items.Count))" }
-    $a = $items[0].Current.BoundingRectangle; $c = $items[2].Current.BoundingRectangle
+    # 開始位置は、項目からではなく、一覧の左端から決める(表示を切り替えた直後は、左端の項目が画面要素の一覧に出ないことがある)。
+    # 余白の幅は、手順 0 で確かめた値($margin)。3 列目の中央まで引くと、3 項目になる
+    $w = $items[0].Current.BoundingRectangle.Width
     $list = List-Of $items[0]
-    Click-Point ([int]($a.X - 7)) (Mid-Y $items[0])
-    Drag ([int]($a.X - 7)) (Mid-Y $items[0]) ([int]($c.X + $c.Width / 2)) ((Mid-Y $items[0]) + 5)
+    $gutter = [int]($list.Current.BoundingRectangle.X + $margin / 2)
+    $third = [int]($list.Current.BoundingRectangle.X + $margin + $w * 2.5)
+    Click-Point $gutter (Mid-Y $items[0])
+    Drag $gutter (Mid-Y $items[0]) $third ((Mid-Y $items[0]) + 5)
     Check "9) icon view: drag from the margin across three items selects them (count: $(Selected-Count $list))" ((Selected-Count $list) -eq 3)
 }
 finally {

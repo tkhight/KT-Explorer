@@ -44,7 +44,7 @@ dotnet build src/KT_Explorer/KT_Explorer.csproj -o "$TEMP/kt_build_check"
 | 一覧の範囲選択の画面テスト(左右の余白・名前以外の列からのドラッグ、下の方の行でのずれ、`Ctrl` で追加、解除、自動スクロール、名前からのドラッグはファイルの移動、アイコン表示)。マウスを実際に動かす | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_marquee.ps1'` |
 | 一覧とツリーの右クリックメニューの 1 文字キーの画面テスト(D=削除、M=名前の変更、C/P=コピー・貼り付け、W→F=新規フォルダー、ツリー、日本語入力がオンでも効く、WinMerge の比較の項目の有無)。WinMerge は起動しない。テスト用の 1 ファイルがごみ箱に入る。クリップボードを書き換える | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_context_keys.ps1'` |
 | メニューバー「ファイル」のロジック(WinMerge の引数の組み立て・見つけ方・右クリックで比較する対象の選び方)。画面は出ない。WinMerge は起動しない | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_menu_file.ps1'` |
-| メニューバー「ファイル」の画面テスト(項目の有無、新規作成でフォルダー・テキストが作られる、プロパティの画面が出る)。ターミナル・WinMerge・終了は押さない | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_menu_file.ps1'` |
+| メニューバー「ファイル」の画面テスト(項目の有無、新規作成でフォルダー・テキストが作られる、プロパティの画面が出る・複数選択では合計の画面)。ターミナル・WinMerge・終了は押さない | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_menu_file.ps1'` |
 | マウスジェスチャ「右ボタン+ホイール」(上=左のタブ・下=右のタブ。Ctrl つきは前・次のタブグループ)と、ロッカー(右ボタンを押したまま左クリック=タブを閉じる)の判定のロジック。画面は出ない | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_gesture.ps1'` |
 | 同じジェスチャとロッカーの画面テスト(実際のマウス入力)。**StrokesPlus などのマウスジェスチャの常駐ツールが、KT_Explorer を除外していないと、合成した右ボタンが横取りされて失敗する**(ツールで KT_Explorer を除外するか、無効にして実行する。除外していれば、有効なままで通る: 2026-11-26 に確認、13 件 OK・約 45 秒) | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_gesture_wheel.ps1'` |
 | ペインの参照元のグループと色、指定ペインの作成(2〜3 個の条件、フォルダ入力の整理、`MainViewModel.CreatePanes`)のロジック。画面は出ない | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_panecreate.ps1'` |
@@ -64,6 +64,7 @@ dotnet build src/KT_Explorer/KT_Explorer.csproj -o "$TEMP/kt_build_check"
 | オーバーレイアイコンの画面テスト(ジャンクションの矢印が、一覧のアイコンに出て、「表示」メニューのオフ/オンで消える・戻る)。ジャンクションを作る(テスト用フォルダの中だけ) | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_overlay.ps1'` |
 | ピン留め(別のフォルダへ移ると新しいタブで開く・内部の移動は動く)とタブの色(パレット・複製・開き直し・状態の保存と復元・古い状態の読み込み)のロジック。画面は出ない | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_pin.ps1'` |
 | パスのコピーの画面テスト(長いパスで、パンくず・パス欄・タブの右クリックからコピーできる)。クリップボードを書き換える | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_copy_path.ps1'` |
+| タブから Windows の標準メニューを開く画面テスト(右クリックの「その他のオプション」、`Shift`+右クリック、標準メニューの「名前の変更」が入力画面になる、ペインタブ)。拡張(SVN など)の項目は押さない。マウスを実際に動かす | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_tab_shell_menu.ps1'` |
 | ピン留めとタブの色の画面テスト(タブの右クリックから留める・外す、移動で新しいタブ、色の線が画面に出る)。実際のマウスを使う | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_pin_color.ps1'` |
 | 旧「設定」の項目を振り分けた「表示」「ツール」メニューの画面テスト(項目の有無、オン/オフの切り替え、同じ名前のタブの親フォルダ名の表示と切り替え、「設定」ボタンが無いこと)。自動起動(レジストリ)は押さない | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_menu_settings.ps1'` |
 | 中断したテストの後片付け(`%TEMP%\kt_test_*` を消す) | `& 'E:\KT_Applications\KT_Explorer\tools\test\cleanup.ps1'` |
@@ -80,6 +81,7 @@ dotnet build src/KT_Explorer/KT_Explorer.csproj -o "$TEMP/kt_build_check"
   |---|---|
   | キー処理(`Ctrl+C/X/V`・`Window_PreviewKeyDown`) | `ui_paste_target` `ui_menu_edit` `ui_list_rename` `ui_tree_rename` |
   | ツリー | `ui_tree_click` `ui_tree_rename` `ui_tree_virtual` |
+  | タブの右クリックメニュー | `ui_tab_shell_menu` `ui_pin_color` `ui_copy_path` |
   | タブ・グループ | `logic_tabs` `logic_pin` `ui_pin_color` `ui_group_tabs` `ui_multirow_tabs` `ui_typeahead_tabs` `ui_sort_tabs` |
   | ペイン | `ui_pane_create` `ui_pane_width` `logic_panecreate` `ui_paste_target` |
   | 一覧の表示・列・並べ替え | `logic_viewmode` `ui_viewmode` `logic_columns` `ui_sort_tabs` |

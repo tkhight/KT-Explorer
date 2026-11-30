@@ -76,6 +76,60 @@ try {
         $dlg.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
         [void](Wait-Until { -not (Find-AppMenuItem $title) } 3000 150)
     }
+
+    # ── 6) 複数選択のプロパティ: 選んだ項目をまとめた画面(題名は「<名前>, ...のプロパティ」)が出る
+    Move-To $d
+    function Row([string]$name) {
+        $A = $global:Kt.A
+        Find-All 'DataItem' | Where-Object { $_.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition($A::NameProperty, $name))) } | Select-Object -First 1
+    }
+    # 実際のマウスで、a.txt をクリックしてから、新しいフォルダーを Ctrl+クリック。2 件選ばれたことを確かめる
+    function Click-Row($row) { $r = $row.Current.BoundingRectangle; Click-Point ([int]($r.X + 40)) ([int]($r.Y + $r.Height / 2)) }
+    function Selected-Rows { @(Find-All 'DataItem' | Where-Object { $_.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected }).Count }
+    function Select-Two {
+        $a = Row 'a.txt'; $f = Row '新しいフォルダー'
+        if (-not $a -or -not $f) { Stop-Test 'the rows to select were not found' }
+        Click-Row $a
+        [KtWin]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero)
+        try { Click-Row $f } finally { [KtWin]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero) }
+        if ((Selected-Rows) -ne 2) { Stop-Test "two rows should be selected (selected: $(Selected-Rows))" }
+        $f
+    }
+    function Properties-Dialog {
+        $A = $global:Kt.A
+        $isWindow = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Window)
+        foreach ($w in $global:Kt.Root.FindAll('Children', $global:Kt.PidCond)) {
+            foreach ($c in @($w) + @($w.FindAll('Descendants', $isWindow))) { if ($c.Current.Name -like '*のプロパティ') { return $c } }
+        }
+    }
+    function Check-Combined([string]$from) {
+        $shown = Wait-Until { [bool](Properties-Dialog) } 6000 200
+        $dlg = Properties-Dialog
+        $title = if ($dlg) { $dlg.Current.Name } else { '' }
+        Check "6) $from with two items selected shows one combined dialog (title: '$title')" ($shown -and ($title -like '*, ...のプロパティ'))
+        if ($dlg) {
+            $texts = @($dlg.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join ' | '
+            Write-Output "   (dialog texts: $(@($texts -split ' \| ' | Where-Object { $_ -match '数|サイズ|バイト' }) -join ' / '))"
+            $dlg.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+            [void](Wait-Until { -not (Properties-Dialog) } 3000 150)
+        }
+    }
+
+    [void](Select-Two)
+    Open-FileMenu
+    (Find-AppMenuItem 'プロパティ(R)').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Check-Combined 'File > Properties'
+
+    $row = Select-Two
+    $rc = $row.Current.BoundingRectangle
+    Assert-AppForeground
+    [void][KtWin]::SetCursorPos([int]($rc.X + 40), [int]($rc.Y + $rc.Height / 2)); Start-Sleep -Milliseconds 500
+    [KtWin]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [KtWin]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero)
+    [void](Wait-Until { [bool](Find-AppMenuItem 'その他のオプション(X)') } 4000 150)
+    $item = Find-AppMenuItem 'プロパティ(R)'
+    if (-not $item) { Stop-Test 'the context menu has no Properties item' }
+    $item.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Check-Combined 'right click > Properties'
 }
 finally {
     Stop-KtApp
