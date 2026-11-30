@@ -19,7 +19,7 @@ public sealed class SortSettings
     public bool Descending { get; private set; }
 
     /// <summary>フォルダを、並び順にかかわらず先頭にまとめる。</summary>
-    public bool FoldersFirst { get; private set; } = true;
+    public bool FoldersFirst { get; private set; }
 
     /// <summary>新しく開くタブの初期の表示(最後に切り替えた表示)。</summary>
     public KT_Explorer.Models.ViewMode DefaultViewMode { get; set; } = KT_Explorer.Models.ViewMode.Details;
