@@ -26,6 +26,8 @@ dotnet build src/KT_Explorer/KT_Explorer.csproj -o "$TEMP/kt_build_check"
 | 列見出しの並べ替えがタブごとに独立していること(▲▼ がタブに合わせて変わる)の画面テスト | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_sort_tabs.ps1'` |
 | ペインの幅(スプリッター、ペインの増減後も比率を保つ)の画面テスト。アプリ本体は起動せず専用ウィンドウだけを使うので、KT_Explorer が起動中でも実行できる | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_pane_width.ps1'` |
 | ツリーの項目の右側の空白をクリックしても、その項目が選択されること(行全体の強調表示・クリック範囲)の画面テスト | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_tree_click.ps1'` |
+| ツリーが実際のフォルダに追従すること(展開し直し・F5・ツリーに無い移動先・表示中のフォルダの変更・隠しフォルダへの道筋)のロジック。画面は出ない | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_tree.ps1'` |
+| 一覧でフォルダを作るとツリーに出て、そのフォルダを開くとツリーの選択が追従することの画面テスト。マウスを実際に動かす | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_tree_follow.ps1'` |
 | プレビューの内容(文字コードの判定・バイナリの判別・大きなテキストの切り詰め・画像・フォルダ)のロジック。画面は出ない | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_preview.ps1'` |
 | 絞込欄の条件(名前・ワイルドカード・`type:` `ext:` `size:` `date:`・除外)のロジック。画面は出ない | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_filter.ps1'` |
 | お気に入りの整理(並べ替え・グループ・区切り線・状態への保存と復元)のロジック。画面は出ない | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_favorites.ps1'` |
@@ -56,6 +58,7 @@ dotnet build src/KT_Explorer/KT_Explorer.csproj -o "$TEMP/kt_build_check"
 | メニューのフラットなデザインの画面テスト(メニューバーのホバー・開いている見出しの色、開いたメニューのホバー・使えない項目の灰色・チェックの青いマークを、画素で確かめる)。マウスを実際に動かす。メニューの見た目は、`src/KT_Explorer/Resources/FlatMenu.xaml`(アプリ全体のリソース) | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_flat_menu.ps1'` |
 | 統一したフラットなデザインの画面テスト(枠なし・ホバーの水色・プレビューのオンの色・選択中のグループタブとフォルダタブの色・一覧の列見出しのホバー・入力欄の枠と入力中の青い線・ペインタブの図柄を、画素で確かめる。ペインのボタンでペインタブができる)。ボタンの `AutomationId` は `Panes2Button` `Panes3Button` `SpecifyPaneButton` `PreviewToggle` `AddGroupButton` など。マウスを実際に動かす | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_flat_style.ps1'` |
 | ツールバーのアイコンボタン(戻る・進む・一つ上・更新・元に戻す・やり直し・新しいタブ)の画面テスト(名前つきで存在する・アイコンが描かれている・使えないときは灰色・押すと操作が働く)。ボタンの `AutomationId` は `BackButton` `ForwardButton` `UpButton` `RefreshButton` `UndoButton` `RedoButton` `NewTabButton` | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_toolbar_icons.ps1'` |
+| 右クリックのメニューを開いたまま、別のタブ・グループタブを押しても並びが入れ替わらないことと、ドラッグの並べ替えが働くことの画面テスト。マウスを実際に動かす | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_tab_menu_click.ps1'` |
 | タブの複数段表示の画面テスト(名前の長いタブを 12 個開き、「表示」メニューで、1 段 → 複数段(すべてが画面の中)→ 1 段に戻る。選択中のタブは変わらない)。設定の保存・復元のロジックは `logic_tabs.ps1` に含む | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_multirow_tabs.ps1'` |
 | ツリーの仮想化の画面テスト(サブフォルダ 300 個でも、画面の要素は見えている分だけ。選択したノードが表示範囲へスクロールされる。列挙が速い) | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_tree_virtual.ps1'` |
 | ツリーとタブのアイコン(固有のアイコンを持つフォルダ・共通アイコンの使い回し・ツリーのノードとタブのアイコンとオーバーレイ・パスが変わったときの付け替え・ペインタブは無し・設定のオフ/オン)のロジック。画面は出ない。ジャンクションを作る(テスト用フォルダの中だけ) | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_navicon.ps1'` |
@@ -80,9 +83,9 @@ dotnet build src/KT_Explorer/KT_Explorer.csproj -o "$TEMP/kt_build_check"
   | 変更した場所 | 実行するテスト(目安) |
   |---|---|
   | キー処理(`Ctrl+C/X/V`・`Window_PreviewKeyDown`) | `ui_paste_target` `ui_menu_edit` `ui_list_rename` `ui_tree_rename` |
-  | ツリー | `ui_tree_click` `ui_tree_rename` `ui_tree_virtual` |
+  | ツリー | `logic_tree` `logic_tabs` `ui_tree_follow` `ui_tree_click` `ui_tree_rename` `ui_tree_virtual` |
   | タブの右クリックメニュー | `ui_tab_shell_menu` `ui_pin_color` `ui_copy_path` |
-  | タブ・グループ | `logic_tabs` `logic_pin` `ui_pin_color` `ui_group_tabs` `ui_multirow_tabs` `ui_typeahead_tabs` `ui_sort_tabs` |
+  | タブ・グループ | `logic_tabs` `logic_pin` `ui_pin_color` `ui_group_tabs` `ui_multirow_tabs` `ui_typeahead_tabs` `ui_sort_tabs` `ui_tab_menu_click` |
   | ペイン | `ui_pane_create` `ui_pane_width` `logic_panecreate` `ui_paste_target` |
   | 一覧の表示・列・並べ替え | `logic_viewmode` `ui_viewmode` `logic_columns` `ui_sort_tabs` |
   | 一覧のクリック・ドラッグ・余白(`FolderView`) | `ui_marquee` `ui_list_rename` `ui_shortcut` `ui_paste_target` |
