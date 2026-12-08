@@ -7,6 +7,7 @@
         xmlns:svc="clr-namespace:KT_Explorer.Services"
         Title="KT_Explorer" Height="700" Width="1100"
         PreviewMouseDown="Window_PreviewMouseDown" PreviewKeyDown="Window_PreviewKeyDown"
+        PreviewMouseLeftButtonUp="Window_PreviewMouseLeftButtonUp"
         PreviewMouseRightButtonDown="Window_PreviewMouseRightButtonDown"
         PreviewMouseRightButtonUp="Window_PreviewMouseRightButtonUp"
         PreviewMouseWheel="Window_PreviewMouseWheel">
