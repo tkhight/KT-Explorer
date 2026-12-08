@@ -165,6 +165,9 @@ public partial class FolderTabViewModel : TabBase
     /// <summary>表示フォルダが変わったとき(ツリー連動用)。</summary>
     public event Action<FolderTabViewModel>? PathChanged;
 
+    /// <summary>一覧を読み直した(ツリーの同じフォルダの中を合わせる用)。</summary>
+    public event Action<FolderTabViewModel>? Listed;
+
     /// <summary>ペイン内でユーザーが操作を始めた(ペインタブの操作対象切替用)。</summary>
     public event Action<FolderTabViewModel>? Activated;
 
@@ -538,6 +541,7 @@ public partial class FolderTabViewModel : TabBase
         PrefillFolderSizes(entries);
         UpdateFilterNote();
         if (FolderSizeSettings.Auto) CalculateAllFolderSizes();
+        Listed?.Invoke(this);
     }
 
     // ───────── フォルダのサイズ計算 ─────────

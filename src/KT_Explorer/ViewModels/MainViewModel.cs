@@ -330,6 +330,7 @@ public partial class MainViewModel : ObservableObject
         {
             _observed.PathChanged -= OnActivePathChanged;
             _observed.SelectionChanged -= OnCurrentSelectionChanged;
+            _observed.Listed -= OnActiveListed;
         }
         _observed = folder;
         CurrentFolder = folder;
@@ -337,12 +338,32 @@ public partial class MainViewModel : ObservableObject
         {
             folder.PathChanged += OnActivePathChanged;
             folder.SelectionChanged += OnCurrentSelectionChanged;
+            folder.Listed += OnActiveListed;
             SyncTreeTo(folder.Path);
         }
         RefreshPreview(); // 操作中の一覧(タブ・ペイン)が変わったので、そちらの選択を表示する
     }
 
     private void OnActivePathChanged(FolderTabViewModel tab) => SyncTreeTo(tab.Path);
+
+    /// <summary>表示中の一覧を読み直した(移動・F5・フォルダの中の変更)。ツリーの同じフォルダの中も合わせる。</summary>
+    private void OnActiveListed(FolderTabViewModel tab)
+    {
+        bool previous = _syncingTree;
+        _syncingTree = true;
+        try
+        {
+            // 同じフォルダが、複数の根(ドキュメントとドライブなど)の下にあることがある
+            foreach (var root in TreeRoots) root.FindLoaded(tab.Path)?.ReloadIfLoaded();
+        }
+        finally
+        {
+            _syncingTree = previous;
+        }
+    }
+
+    // 表示中のフォルダへの道筋として出した隠しフォルダの、親のノード(離れたら読み直して消す)
+    private List<TreeNodeViewModel> _revealedParents = new();
 
     // ───────── ツリー ─────────
 
@@ -394,9 +415,16 @@ public partial class MainViewModel : ObservableObject
                              path.StartsWith(rp + "\\", StringComparison.OrdinalIgnoreCase);
                 if (match && rp.Length > bestRoot.Length) { best = root; bestRoot = rp; }
             }
+            TreeNodeViewModel.RevealPath = path.TrimEnd('\\');
+            foreach (var p in _revealedParents) p.ReloadIfLoaded(); // 道筋から外れた隠しフォルダは消える
+            _revealedParents = new();
+
             var node = best?.ExpandTo(path);
             if (node != null)
             {
+                node.ReloadIfLoaded();
+                for (var n = node; n != null; n = n.Parent)
+                    if (n.IsHidden && n.Parent != null) _revealedParents.Add(n.Parent);
                 node.IsSelected = true;
                 LastSyncedTreeNode = node;
                 TreeNodeSynced?.Invoke(node); // ツリーを仮想化しているので、画面側で、そのノードまでスクロールする
@@ -774,7 +802,8 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand] private void Back() => CurrentFolder?.GoBack();
     [RelayCommand] private void Forward() => CurrentFolder?.GoForward();
     [RelayCommand] private void Up() => CurrentFolder?.GoUp();
-    [RelayCommand] private void Refresh() => CurrentFolder?.Reload();
+    // F5: 一覧と、ツリーの読み込み済みの部分を読み直す
+    [RelayCommand] private void Refresh() { RefreshTree(); CurrentFolder?.Reload(); }
 
     /// <summary>パス入力欄での Enter。存在するフォルダなら移動する。</summary>
     public bool NavigateToText(string text)

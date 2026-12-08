@@ -490,6 +490,15 @@ public partial class MainWindow : Window
 
     // ───────── マウス / キー ─────────
 
+    // 左ボタンを離したら、タブ・グループタブのドラッグ開始の候補を捨てる。
+    // 残したままだと、右クリックのメニューを閉じるクリックで、押した知らせより先にマウスの移動の知らせが来て、
+    // 前に押したタブのドラッグが始まり、タブが入れ替わる。
+    private void Window_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _dragTab = null;
+        _dragGroup = null;
+    }
+
     // マウスのサイドボタン: 戻る / 進む
     private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
@@ -1037,7 +1046,7 @@ public partial class MainWindow : Window
         // 左ボタン: ドラッグ開始候補を記録(✕ボタン上は除く)
         if (e.ChangedButton == MouseButton.Left && tab != null && FindAncestor<Button>((DependencyObject)e.OriginalSource) == null)
         {
-            _dragStart = e.GetPosition(null);
+            _dragStart = CursorOnScreen();
             _dragTab = tab;
         }
         else
@@ -1046,11 +1055,19 @@ public partial class MainWindow : Window
         }
     }
 
+    // ドラッグの開始の判定に使う、画面上のマウスの位置。e.GetPosition(null) は、右クリックのメニューを閉じるクリックでは
+    // メニューの側が基準になり、動かしていないのに大きく動いたと判定されて、ドラッグが始まってしまう。
+    private static Point CursorOnScreen()
+    {
+        var p = System.Windows.Forms.Cursor.Position;
+        return new Point(p.X, p.Y);
+    }
+
     // タブをグループバーへドラッグして、別グループへ移動
     private void TabBar_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (e.LeftButton != MouseButtonState.Pressed || _dragTab == null) return;
-        var delta = e.GetPosition(null) - _dragStart;
+        var delta = CursorOnScreen() - _dragStart;
         if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
 
@@ -1063,13 +1080,13 @@ public partial class MainWindow : Window
     private void GroupBar_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _dragGroup = (e.OriginalSource as DependencyObject) is { } d ? FindAncestor<ListBoxItem>(d)?.DataContext as TabGroupViewModel : null;
-        _groupDragStart = e.GetPosition(null);
+        _groupDragStart = CursorOnScreen();
     }
 
     private void GroupBar_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (e.LeftButton != MouseButtonState.Pressed || _dragGroup == null) return;
-        var delta = e.GetPosition(null) - _groupDragStart;
+        var delta = CursorOnScreen() - _groupDragStart;
         if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
 
