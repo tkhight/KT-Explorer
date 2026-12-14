@@ -686,6 +686,30 @@ public partial class MainViewModel : ObservableObject
     public IEnumerable<(TabGroupViewModel Group, FolderTabViewModel Tab)> AllFolderTabs() =>
         Groups.SelectMany(g => g.Tabs.OfType<FolderTabViewModel>().Select(t => (g, t)));
 
+    /// <summary>
+    /// 「既存タブから選択」の候補の並び。右クリックから開いたときは、そのフォルダを先頭(= 1 番目のペイン)にする。
+    /// firstTab が候補にあれば、そのタブを先頭へ移す。無ければ(一覧・ツリーのフォルダ、ペイン)、firstPath の行を先頭に足し、
+    /// 参照元は今のグループにする。
+    /// </summary>
+    public List<(TabGroupViewModel Group, string Title, string Path)> PaneCandidates(string? firstPath = null, FolderTabViewModel? firstTab = null)
+    {
+        var tabs = AllFolderTabs().ToList();
+        var list = tabs.Select(c => (c.Group, c.Tab.Title, c.Tab.Path)).ToList();
+        int index = firstTab == null ? -1 : tabs.FindIndex(c => c.Tab == firstTab);
+        if (index >= 0)
+        {
+            var first = list[index];
+            list.RemoveAt(index);
+            list.Insert(0, first);
+        }
+        else if (firstPath != null)
+        {
+            string name = Path.GetFileName(firstPath.TrimEnd('\\'));
+            list.Insert(0, (_selectedGroup, name.Length > 0 ? name : firstPath, firstPath));
+        }
+        return list;
+    }
+
     private void CreatePaneTab(IEnumerable<string> paths, IReadOnlyList<TabGroupViewModel?>? sources = null)
     {
         var pane = new PaneTabViewModel(paths, sources);

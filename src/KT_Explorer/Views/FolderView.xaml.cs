@@ -698,7 +698,10 @@ public partial class FolderView : UserControl
             var openTarget = single == null ? null : single.IsDirectory ? single.FullPath
                 : ShortcutService.TryResolveFolder(single.FullPath, out var linked) ? linked : null;
             if (openTarget != null)
+            {
                 Add("新しいタブで開く(_E)", () => (Application.Current.MainWindow?.DataContext as MainViewModel)?.OpenInNewTab(openTarget));
+                Add(MainWindow.PanesFromTabsHeader, () => (Application.Current.MainWindow as MainWindow)?.PickPanesFromTabs(openTarget));
+            }
             menu.Items.Add(new Separator());
             Add("切り取り(_T)", () => CopySelection(cut: true), "Ctrl+X");
             Add("コピー(_C)", () => CopySelection(cut: false), "Ctrl+C");
@@ -719,6 +722,8 @@ public partial class FolderView : UserControl
             menu.Items.Add(new Separator());
             if (sel.Any(s => s.IsDirectory)) Add("フォルダーのサイズを計算(_Z)", () => vm.CalculateFolderSizes(sel, recalculate: true));
             Add("パスをコピー(_A)", () => CopyPathText(sel.Select(s => s.FullPath)));
+            // 複数選択では使えない(窓が一度にたくさん開くのを防ぐ)
+            Add("エクスプローラーで開く(_L)", () => { if (single != null) FolderActions.OpenInExplorer(single.FullPath); }, enabled: single != null);
             if (single is { IsDirectory: true }) Add("ここでターミナルを開く(_I)", () => FolderActions.OpenTerminal(single.FullPath));
             Add("プロパティ(_R)", () => FolderActions.ShowProperties(sel.Select(s => s.FullPath).ToList()));
         }
@@ -738,6 +743,7 @@ public partial class FolderView : UserControl
             menu.Items.Add(new Separator());
             Add("フォルダーのサイズをすべて計算(_Z)", () => vm.CalculateFolderSizes(vm.Items.Where(e => e.IsDirectory).ToList(), recalculate: true));
             Add("パスをコピー(_A)", () => CopyPathText(new[] { vm.Path }));
+            Add("エクスプローラーで開く(_L)", () => FolderActions.OpenInExplorer(vm.Path));
             Add("ここでターミナルを開く(_I)", () => FolderActions.OpenTerminal(vm.Path));
             Add("プロパティ(_R)", () => ShowProperties(vm.Path));
         }

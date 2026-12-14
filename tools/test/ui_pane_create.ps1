@@ -121,6 +121,80 @@ try {
     Press (Dlg-Button $dlg 'キャンセル')
     Start-Sleep -Milliseconds 600
     Check "8) cancel creates nothing ($before -> $(Pane-Tab-Count))" ((Pane-Tab-Count) -eq $before)
+
+    # ── 右クリックから「既存タブから選択」: 右クリックしたフォルダが先頭(1 番目のペイン)で、チェック済み
+    $header = 'ペインを作成(既存タブから選択)(S)…'
+    $title = '指定ペイン: 既存タブから選択'
+    function Right-ClickAt([int]$x, [int]$y) {
+        Assert-AppForeground
+        [void][KtWin]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 400
+        [KtWin]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [KtWin]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 900
+    }
+    function Open-FromContext($el, [int]$dx) {
+        $r = $el.Current.BoundingRectangle
+        Right-ClickAt ([int]$r.X + $dx) ([int]($r.Y + [Math]::Min($r.Height / 2, 11)))
+        $m = Find-AppMenuItem $header
+        if (-not $m) { Stop-Test 'the right-click item was not found' }
+        $m.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 1200
+        $w = Find-Dialog $title
+        if (-not $w) { Stop-Test 'the dialog did not open from the context menu' }
+        $w
+    }
+    function Cancel-Dialog($dlg) { Press (Dlg-Button $dlg 'キャンセル'); Start-Sleep -Milliseconds 500 }
+
+    Set-Foreground; Send-Keys '^t' 700; Move-To $d
+    # ボタンから開いたときの行の数(= フォルダタブの数)
+    Open-SpecifyMenu '既存タブから選択…'
+    $dlg = Find-Dialog $title
+    $tabRows = (Dlg-CheckBoxes $dlg).Count
+    Cancel-Dialog $dlg
+
+    # ── 9) 一覧のフォルダを右クリック
+    $byName = New-Object Windows.Automation.PropertyCondition($global:Kt.A::NameProperty, 'a')
+    $row = Find-All 'DataItem' | Where-Object { $_.FindFirst('Descendants', $byName) } | Select-Object -First 1
+    if (-not $row) { Stop-Test 'the folder row was not found' }
+    $dlg = Open-FromContext $row 40
+    $boxes = Dlg-CheckBoxes $dlg
+    $create = Dlg-Button $dlg '作成'
+    Check "9) from a list folder: one more row than the tabs ($($boxes.Count) / $tabRows)" ($boxes.Count -eq $tabRows + 1)
+    Check '9) the first row is that folder and the only checked one; "作成" needs one more' (($boxes[0].Current.Name -like "*—  $d\a") -and (Is-On $boxes[0]) -and (@($boxes | Where-Object { Is-On $_ }).Count -eq 1) -and (-not $create.Current.IsEnabled))
+    $other = $boxes | Where-Object { $_.Current.Name -like "*—  $d\b" } | Select-Object -First 1
+    $other.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep -Milliseconds 500
+    $before = Pane-Tab-Count
+    Press $create; Start-Sleep -Milliseconds 800
+    # ペインタブの名前は、ペインの順に「a │ b」と並ぶ
+    $selected = Find-All 'ListItem' | Where-Object { $_.Current.Name -like '*PaneTab*' -and $_.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected } | Select-Object -First 1
+    $isText = New-Object Windows.Automation.PropertyCondition($global:Kt.A::ControlTypeProperty, [Windows.Automation.ControlType]::Text)
+    $texts = @(if ($selected) { $selected.FindAll('Descendants', $isText) | ForEach-Object { $_.Current.Name } })
+    Check "9) 作成 adds a pane tab whose 1st pane is that folder ($($texts -join ' / '))" (((Pane-Tab-Count) -eq $before + 1) -and ($texts -contains 'a │ b'))
+
+    # ── 10) ツリーのフォルダを右クリック(表示中のフォルダ = ツリーで選択中の項目)
+    Set-Foreground; Send-Keys '^t' 700; Move-To $d
+    $node = Get-SelectedTreeItem
+    if (-not $node) { Stop-Test 'no selected tree item' }
+    $dlg = Open-FromContext $node 40
+    $boxes = Dlg-CheckBoxes $dlg
+    Check "10) from the tree: that folder is first and checked ($($boxes[0].Current.Name))" (($boxes[0].Current.Name -like "*—  $d") -and (Is-On $boxes[0]))
+    Cancel-Dialog $dlg
+
+    # ── 11) タブを右クリック: そのタブの行が先頭へ移る(行は増えない)
+    Set-Foreground
+    $tab = Find-All 'ListItem' | Where-Object { $_.Current.Name -like '*FolderTabViewModel*' -and $_.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected } | Select-Object -First 1
+    if (-not $tab) { Stop-Test 'the selected tab was not found' }
+    Open-SpecifyMenu '既存タブから選択…'
+    $dlg = Find-Dialog $title
+    $tabRows = (Dlg-CheckBoxes $dlg).Count
+    Cancel-Dialog $dlg
+    $r = $tab.Current.BoundingRectangle
+    $dlg = Open-FromContext $tab ([int]($r.Width / 2))
+    $boxes = Dlg-CheckBoxes $dlg
+    Check "11) from a tab: its row is first and checked, no extra row ($($boxes.Count) / $tabRows)" (($boxes.Count -eq $tabRows) -and ($boxes[0].Current.Name -like "*—  $d") -and (Is-On $boxes[0]) -and (@($boxes | Where-Object { Is-On $_ }).Count -eq 1))
+    Cancel-Dialog $dlg
+}
+catch {
+    Write-Output "error: $($_.Exception.Message)`n$($_.ScriptStackTrace)"
+    throw
 }
 finally {
     Stop-KtApp

@@ -11,6 +11,31 @@ namespace KT_Explorer.Services;
 public static class FolderActions
 {
     /// <summary>
+    /// Windows のエクスプローラーで開く。フォルダはその中を開き、ファイルは親フォルダを開いて、そのファイルを選んだ状態にする。
+    /// 「Explorer を取り込む」がオンでも、ここで開いた窓は取り込まない。
+    /// </summary>
+    public static void OpenInExplorer(string path)
+    {
+        bool folder = Directory.Exists(path);
+        if (!folder && !File.Exists(path)) return;
+        string? shown = folder ? path : Path.GetDirectoryName(path);
+        if (shown == null) return;
+        ExplorerCaptureService.Ignore(shown);
+        try
+        {
+            Process.Start(ExplorerStartInfo(path, folder));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"エクスプローラーを開けませんでした。\n{ex.Message}", "KT_Explorer", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    // explorer.exe は "," を区切りとして読むので、パスは必ず引用符で囲む
+    internal static ProcessStartInfo ExplorerStartInfo(string path, bool folder) =>
+        new("explorer.exe", folder ? $"\"{path}\"" : $"/select,\"{path}\"");
+
+    /// <summary>
     /// Windows のプロパティ画面を出す(ファイル・フォルダ・ドライブ)。
     /// Process.Start の "properties" 動詞は、この画面に必要な指定(SEE_MASK_INVOKEIDLIST)を渡さないので、使わない。
     /// </summary>
