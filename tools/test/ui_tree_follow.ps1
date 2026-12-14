@@ -27,8 +27,13 @@ try {
     [void](Wait-Until { (Selected-TreeName) -eq 'parent' } 15000 300)
     if ((Selected-TreeName) -ne 'parent') { Stop-Test "the tree did not select the test folder (selected '$(Selected-TreeName)')" }
 
-    # ツリーの parent を展開しておく(中の old が見える状態)
-    (Get-SelectedTreeItem).GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand(); Start-Sleep -Milliseconds 800
+    # ツリーの parent を展開しておく(中の old が見える状態)。
+    # 名前を確かめた直後でも、取り直すと選択中の項目が一瞬取れないことがある(推定: ツリーの仮想化で、要素が使い回される)ので、取れるまで待つ
+    $global:ktSel = $null; $global:ktMiss = 0
+    [void](Wait-Until { $global:ktSel = Get-SelectedTreeItem; if ($global:ktSel) { $true } else { $global:ktMiss++; $false } } 10000 200)
+    if ($global:ktMiss) { Write-Output "note: the selected tree item could not be read $($global:ktMiss) time(s)" }
+    if (-not $global:ktSel) { Stop-Test "the selected tree item was lost (tree items: $(@(Find-All 'TreeItem').Count))" }
+    $global:ktSel.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand(); Start-Sleep -Milliseconds 800
     if ((Selected-TreeChildren) -ne 'old') { Stop-Test "unexpected tree children '$(Selected-TreeChildren)'" }
 
     # ── 1) 一覧の右クリック → 新規作成 → フォルダー
