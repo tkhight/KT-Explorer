@@ -344,7 +344,11 @@ public partial class MainViewModel : ObservableObject
         RefreshPreview(); // 操作中の一覧(タブ・ペイン)が変わったので、そちらの選択を表示する
     }
 
-    private void OnActivePathChanged(FolderTabViewModel tab) => SyncTreeTo(tab.Path);
+    private void OnActivePathChanged(FolderTabViewModel tab)
+    {
+        SyncTreeTo(tab.Path);
+        RefreshPanePick(); // 選んだタブの中で移動したら、案内の帯の名前も合わせる
+    }
 
     /// <summary>表示中の一覧を読み直した(移動・F5・フォルダの中の変更)。ツリーの同じフォルダの中も合わせる。</summary>
     private void OnActiveListed(FolderTabViewModel tab)
@@ -541,6 +545,7 @@ public partial class MainViewModel : ObservableObject
     {
         tab ??= _selectedTab;
         if (tab == null || tab.IsPinned) return; // ピン留めされたタブは閉じない(右クリック・中クリック・Ctrl+W・ロッカーのすべて、ここを通る)
+        if (IsPickingPanes) return; // ペインのタブを選んでいる間は、閉じない
         var group = Groups.FirstOrDefault(g => g.Tabs.Contains(tab));
         if (group == null || Groups.Sum(g => g.Tabs.Count) <= 1) return; // 最後の1枚は閉じない
 
@@ -612,6 +617,7 @@ public partial class MainViewModel : ObservableObject
         // 削除したグループから来たペインは、参照元なし(表示中のグループの色)に戻す
         foreach (var f in AllFolders().Where(f => ReferenceEquals(f.SourceGroup, group)).ToList()) f.SourceGroup = null;
         if (wasSelected) SelectGroup(Groups[0]);
+        RefreshPanePick(); // 選んでいたタブが、グループごと消えたら外す
         return true;
     }
 
@@ -704,10 +710,16 @@ public partial class MainViewModel : ObservableObject
         }
         else if (firstPath != null)
         {
-            string name = Path.GetFileName(firstPath.TrimEnd('\\'));
-            list.Insert(0, (_selectedGroup, name.Length > 0 ? name : firstPath, firstPath));
+            list.Insert(0, (_selectedGroup, FolderName(firstPath), firstPath));
         }
         return list;
+    }
+
+    /// <summary>フォルダの名前(ドライブのルートのように名前が無いものは、パス)。</summary>
+    private static string FolderName(string path)
+    {
+        string name = Path.GetFileName(path.TrimEnd('\\'));
+        return name.Length > 0 ? name : path;
     }
 
     private void CreatePaneTab(IEnumerable<string> paths, IReadOnlyList<TabGroupViewModel?>? sources = null)

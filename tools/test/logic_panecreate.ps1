@@ -60,6 +60,53 @@ try {
     $list3 = @($vm.PaneCandidates('C:\'))
     Check 'candidates: a drive root uses the path as its name' (($list3[0].Item2 -eq 'C:\') -and ($list3[0].Item3 -eq 'C:\'))
 
+    # ── タブをクリックして選ぶ(選択モード)
+    $vm.OpenInNewTab("$d\c"); $tabC = $vm.SelectedTab
+    $vm.OpenInNewTab("$d\a"); $tabA = $vm.SelectedTab
+    $vm.StartPanePick()
+    Check 'pick: starts with nothing picked; cannot create' ($vm.IsPickingPanes -and (-not $vm.CanCreatePickedPanes) -and ($tabC.PickNumber -eq 0))
+    $vm.TogglePanePick($tabC); $vm.TogglePanePick($tabA)
+    Check 'pick: numbers follow the click order; two are enough' (($tabC.PickNumber -eq 1) -and ($tabA.PickNumber -eq 2) -and $vm.CanCreatePickedPanes)
+    $vm.TogglePanePick($tabB); $vm.TogglePanePick($tabC)
+    Check 'pick: unpicking renumbers the rest' (($tabC.PickNumber -eq 0) -and ($tabA.PickNumber -eq 1) -and ($tabB.PickNumber -eq 2))
+    $vm.TogglePanePick($tabC); $fourth = $vm.SelectedGroup.Tabs[0]; $vm.TogglePanePick($fourth)
+    Check 'pick: a fourth tab cannot be picked' (($tabC.PickNumber -eq 3) -and ($fourth.PickNumber -eq 0))
+    $count = @($vm.SelectedGroup.Tabs).Count
+    $vm.CloseTabCommand.Execute($tabB)
+    Check 'pick: tabs are not closed while picking' (@($vm.SelectedGroup.Tabs).Count -eq $count)
+    $groupBefore = $vm.SelectedGroup
+    $vm.AddGroup('PICK'); $pickGroup = $vm.SelectedGroup
+    $vm.SelectedGroup = $groupBefore
+    Check 'pick: switching groups keeps the picks' (($tabA.PickNumber -eq 1) -and ($tabC.PickNumber -eq 3))
+    Check 'pick: create -> panes in the picked order, the mode ends, numbers are cleared' (($vm.CreatePickedPanes()) -and (@($vm.SelectedTab.Panes).Count -eq 3) -and ($vm.SelectedTab.Panes[0].Path -eq "$d\a") -and ($vm.SelectedTab.Panes[1].Path -eq "$d\b") -and ($vm.SelectedTab.Panes[2].Path -eq "$d\c") -and ($vm.SelectedTab.Panes[0].SourceGroup -eq $groupBefore) -and (-not $vm.IsPickingPanes) -and ($tabA.PickNumber -eq 0))
+    $paneTab = $vm.SelectedTab
+    $vm.StartPanePick("$d\c"); $vm.TogglePanePick($paneTab)
+    Check 'pick: from a folder (list, tree) it is number 1; a pane tab cannot be picked' (($vm.PanePickText -like '*1 / 3(1: c)*') -and ($paneTab.PickNumber -eq 0))
+    $vm.TogglePanePick($tabA)
+    Check 'pick: from a folder, the next tab is number 2' ($tabA.PickNumber -eq 2)
+    $vm.CancelPanePick()
+    Check 'pick: cancel clears the numbers' ((-not $vm.IsPickingPanes) -and ($tabA.PickNumber -eq 0) -and ($vm.PanePickText -eq ''))
+    $vm.StartPanePick($tabB.Path, $tabB)
+    Check 'pick: from a tab, that tab is number 1' ($tabB.PickNumber -eq 1)
+    $vm.CancelPanePick()
+    # クリック: 中身を表示して選ぶ。選んだタブを見直すだけでは外れない
+    $vm.SelectedTab = $tabA
+    $vm.StartPanePick(); $vm.ClickPickTab($tabB)
+    Check 'pick: clicking a tab shows it and picks it' (($vm.SelectedTab -eq $tabB) -and ($tabB.PickNumber -eq 1))
+    $vm.ClickPickTab($tabC); $vm.ClickPickTab($tabB)
+    Check 'pick: going back to a picked tab shows it and keeps its number' (($vm.SelectedTab -eq $tabB) -and ($tabB.PickNumber -eq 1) -and ($tabC.PickNumber -eq 2))
+    $vm.ClickPickTab($tabB)
+    Check 'pick: clicking the shown picked tab again unpicks it' (($vm.SelectedTab -eq $tabB) -and ($tabB.PickNumber -eq 0) -and ($tabC.PickNumber -eq 1))
+    $vm.ClickPickTab($tabA); $vm.ClickPickTab($tabB); $vm.ClickPickTab($fourth)
+    Check 'pick: a fourth tab is shown but not picked' (($vm.SelectedTab -eq $fourth) -and ($fourth.PickNumber -eq 0))
+    $vm.ClickPickTab($paneTab)
+    Check 'pick: clicking a pane tab does nothing' ($vm.SelectedTab -eq $fourth)
+    $vm.ClickPickTab($tabC); $tabC.NavigateTo("$d\a")
+    Check "pick: moving inside a picked tab updates the guide text ($($vm.PanePickText))" ($vm.PanePickText -like '*1: a、*')
+    $tabC.NavigateTo("$d\c")
+    $vm.CancelPanePick()
+    [void]$vm.DeleteGroup($pickGroup)
+
     # ── ペインの参照元のグループと色
     $GT = $asm.GetType('KT_Explorer.ViewModels.TabGroupViewModel')
     $ga = $vm.Groups[0]; $vm.SetGroupColor($ga, '#30A46C')

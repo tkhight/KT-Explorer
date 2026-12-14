@@ -27,6 +27,9 @@ public abstract partial class TabBase : ObservableObject, IDisposable
     /// <summary>タブの背景の薄い色(色なしは透明)。</summary>
     public Brush TabTintBrush => TabColors.Brush(TabColor, 60);
 
+    /// <summary>ペインにするタブを選んでいるときの番号(1〜3)。選んでいなければ 0。</summary>
+    [ObservableProperty] private int _pickNumber;
+
     /// <summary>ペインタブか(タブの左に、ペインの図柄を出す)。</summary>
     public virtual bool IsPane => false;
 

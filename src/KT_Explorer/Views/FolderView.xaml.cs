@@ -701,6 +701,7 @@ public partial class FolderView : UserControl
             {
                 Add("新しいタブで開く(_E)", () => (Application.Current.MainWindow?.DataContext as MainViewModel)?.OpenInNewTab(openTarget));
                 Add(MainWindow.PanesFromTabsHeader, () => (Application.Current.MainWindow as MainWindow)?.PickPanesFromTabs(openTarget));
+                Add(MainWindow.PanesByClickHeader, () => (Application.Current.MainWindow?.DataContext as MainViewModel)?.StartPanePick(openTarget));
             }
             menu.Items.Add(new Separator());
             Add("切り取り(_T)", () => CopySelection(cut: true), "Ctrl+X");
