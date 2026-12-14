@@ -48,6 +48,18 @@ try {
     $four = [System.Collections.Generic.List[string]]::new(); $four.Add("$d\a"); $four.Add("$d\b"); $four.Add("$d\c"); $four.Add("$d\a")
     Check 'CreatePanes: four folders -> false' ($vm.CreatePanes($four) -eq $false)
 
+    # ── 「既存タブから選択」の候補の並び(右クリックしたフォルダが 1 番目)
+    $vm.OpenInNewTab("$d\a"); $vm.OpenInNewTab("$d\b")
+    $tabB = $vm.SelectedTab
+    $plain = @($vm.PaneCandidates())
+    Check 'candidates: without a right-clicked folder, the folder tabs in order' (($plain.Count -eq @($vm.AllFolderTabs()).Count) -and ($plain[-1].Item3 -eq "$d\b"))
+    $list1 = @($vm.PaneCandidates("$d\b", $tabB))
+    Check 'candidates: a right-clicked tab moves to the top, not duplicated' (($list1.Count -eq $plain.Count) -and ($list1[0].Item3 -eq "$d\b") -and ($list1[1].Item3 -eq $plain[0].Item3))
+    $list2 = @($vm.PaneCandidates("$d\c"))
+    Check 'candidates: a right-clicked folder (list, tree) is added at the top, with the current group' (($list2.Count -eq $plain.Count + 1) -and ($list2[0].Item3 -eq "$d\c") -and ($list2[0].Item2 -eq 'c') -and ($list2[0].Item1 -eq $vm.SelectedGroup))
+    $list3 = @($vm.PaneCandidates('C:\'))
+    Check 'candidates: a drive root uses the path as its name' (($list3[0].Item2 -eq 'C:\') -and ($list3[0].Item3 -eq 'C:\'))
+
     # ── ペインの参照元のグループと色
     $GT = $asm.GetType('KT_Explorer.ViewModels.TabGroupViewModel')
     $ga = $vm.Groups[0]; $vm.SetGroupColor($ga, '#30A46C')

@@ -185,6 +185,7 @@ public partial class MainWindow : Window
     {
         bool hasFolder = Target != null && System.IO.Directory.Exists(Target.Path);
         MenuOpenTerminal.IsEnabled = hasFolder;
+        MenuOpenExplorer.IsEnabled = hasFolder;
         MenuNew.IsEnabled = hasFolder && !Target!.IsShowingSearch; // 検索結果の上には作れない(作る場所が決まらない)
         MenuProperties.IsEnabled = hasFolder;
     }
@@ -195,7 +196,13 @@ public partial class MainWindow : Window
         if (Target != null) FolderActions.OpenTerminal(TerminalFolder(Target));
     }
 
-    /// <summary>ターミナルを開くフォルダ: 選択が 1 つのフォルダならそのフォルダ、それ以外は表示中のフォルダ。</summary>
+    private void MenuOpenExplorer_Click(object sender, RoutedEventArgs e)
+    {
+        // 開くフォルダの決め方は、ターミナルと同じ
+        if (Target != null) FolderActions.OpenInExplorer(TerminalFolder(Target));
+    }
+
+    /// <summary>ターミナルを開くフォルダ:選択が 1 つのフォルダならそのフォルダ、それ以外は表示中のフォルダ。</summary>
     internal static string TerminalFolder(FolderTabViewModel tab)
     {
         if (tab.Selection.Count == 1 && tab.Selection[0].IsDirectory) return tab.Selection[0].FullPath;
@@ -1219,6 +1226,11 @@ public partial class MainWindow : Window
         var duplicate = new MenuItem { Header = "タブを複製" };
         duplicate.Click += (_, _) => _vm.DuplicateTab(tab);
         menu.Items.Add(duplicate);
+        // このタブ(ペインタブは、選んだペイン)のフォルダを 1 番目にして、「既存タブから選択」を開く
+        var panes = TabFolderMenuItem(tab, PanesFromTabsHeader, f => PickPanesFromTabs(f.Path, f));
+        // ほかに選べるタブが無ければ、使えない
+        panes.IsEnabled = tab is PaneTabViewModel || _vm.PaneCandidates().Count >= PaneRequest.Min;
+        menu.Items.Add(panes);
         string? tabPath = tab switch { FolderTabViewModel f => f.Path, PaneTabViewModel p => p.ActivePane?.Path, _ => null };
         menu.Items.Add(CopyPathItem("パスをコピー", tabPath ?? ""));
         menu.Items.Add(new Separator());
@@ -1240,6 +1252,7 @@ public partial class MainWindow : Window
         reopen.Click += (_, _) => _vm.ReopenClosedTabCommand.Execute(null);
         menu.Items.Add(reopen);
         menu.Items.Add(new Separator());
+        menu.Items.Add(TabFolderMenuItem(tab, "エクスプローラーで開く(_L)", f => FolderActions.OpenInExplorer(f.Path)));
         menu.Items.Add(TabShellMenuItem(tab));
         // メニューは自分で開く。ContextMenu プロパティに設定して WPF に開かせると、WPF のメニュー表示処理は
         // このハンドラーより先に走るため、1回目は何も出ず、2回目には前回の古いメニューが出てしまう。
@@ -1257,18 +1270,25 @@ public partial class MainWindow : Window
     /// <summary>タブのメニューの「その他のオプション」。ペインタブは、どのペインのフォルダかを選ぶ。</summary>
     private MenuItem TabShellMenuItem(TabBase tab)
     {
-        var item = new MenuItem { Header = "その他のオプション(_X)", InputGestureText = "Shift+右クリック" };
+        var item = TabFolderMenuItem(tab, "その他のオプション(_X)", f => ShowTabShellMenuLater(tab, f, extended: false));
+        if (tab is FolderTabViewModel) item.InputGestureText = "Shift+右クリック";
+        return item;
+    }
+
+    /// <summary>タブのフォルダに対する項目。ペインタブは、下の階層で、どのペインのフォルダかを選ぶ。</summary>
+    private static MenuItem TabFolderMenuItem(TabBase tab, string header, Action<FolderTabViewModel> run)
+    {
+        var item = new MenuItem { Header = header };
         if (tab is FolderTabViewModel folder)
-            item.Click += (_, _) => ShowTabShellMenuLater(tab, folder, extended: false);
+            item.Click += (_, _) => run(folder);
         else if (tab is PaneTabViewModel pane)
         {
-            item.InputGestureText = "";
             foreach (var p in pane.Panes)
             {
                 // "_" はメニューではショートカットキーの指定になるので重ねる
                 var child = new MenuItem { Header = (string.IsNullOrEmpty(p.Title) ? p.Path : p.Title).Replace("_", "__"), ToolTip = p.Path };
                 var target = p;
-                child.Click += (_, _) => ShowTabShellMenuLater(tab, target, extended: false);
+                child.Click += (_, _) => run(target);
                 item.Items.Add(child);
             }
         }
@@ -1405,6 +1425,25 @@ public partial class MainWindow : Window
 
     // ───────── ペイン(指定モード) ─────────
 
+    /// <summary>右クリックメニューの「ペインを作成(既存タブから選択)」の見出し(一覧・ツリー・タブで共通)。</summary>
+    internal const string PanesFromTabsHeader = "ペインを作成(既存タブから選択)(_S)…";
+
+    /// <summary>
+    /// 「既存タブから選択」のダイアログを出して、ペインを作る。firstPath を指定すると(右クリックから)、
+    /// そのフォルダを 1 番目にしてチェックを付けた状態で開く。メニューが閉じてから出す。
+    /// </summary>
+    internal void PickPanesFromTabs(string? firstPath = null, FolderTabViewModel? firstTab = null) =>
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+        {
+            var candidates = _vm.PaneCandidates(firstPath, firstTab);
+            var list = candidates.Select(c => new PaneChoice(c.Title, c.Path, c.Group.Name, c.Group.Color)).ToList();
+            var picked = PaneCreateDialog.PickTabs(this, list, checkFirst: firstPath != null);
+            // 選んだタブのグループを、各ペインの参照元(一覧の色)にする
+            if (picked != null && !_vm.CreatePanes(picked.Select(i => candidates[i].Path).ToList(),
+                                                   picked.Select(i => (TabGroupViewModel?)candidates[i].Group).ToList()))
+                MessageBox.Show("ペインを作れませんでした(フォルダが見つからないタブがあります)。", "KT_Explorer");
+        });
+
     /// <summary>
     /// 「指定ペイン ▾」: 2 つか 3 つのタブ・フォルダを選び、「作成」を押して、ペインを作る。
     /// 既存タブから選択: タブにチェックを付けるダイアログ / フォルダを指定: フォルダを入力するダイアログ。
@@ -1413,17 +1452,8 @@ public partial class MainWindow : Window
     {
         var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
 
-        var candidates = _vm.AllFolderTabs().ToList();
-        var fromTab = new MenuItem { Header = "既存タブから選択…", IsEnabled = candidates.Count >= PaneRequest.Min };
-        fromTab.Click += (_, _) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
-        {
-            var list = candidates.Select(c => new PaneChoice(c.Tab.Title, c.Tab.Path, c.Group.Name, c.Group.Color)).ToList();
-            var picked = PaneCreateDialog.PickTabs(this, list);
-            // 選んだタブのグループを、各ペインの参照元(一覧の色)にする
-            if (picked != null && !_vm.CreatePanes(picked.Select(i => candidates[i].Tab.Path).ToList(),
-                                                   picked.Select(i => (TabGroupViewModel?)candidates[i].Group).ToList()))
-                MessageBox.Show("ペインを作れませんでした(フォルダが見つからないタブがあります)。", "KT_Explorer");
-        });
+        var fromTab = new MenuItem { Header = "既存タブから選択…", IsEnabled = _vm.PaneCandidates().Count >= PaneRequest.Min };
+        fromTab.Click += (_, _) => PickPanesFromTabs();
         menu.Items.Add(fromTab);
 
         var browse = new MenuItem { Header = "フォルダを指定…" };
@@ -1651,6 +1681,7 @@ public partial class MainWindow : Window
 
         Add("開く(_O)", () => _vm.NavigateToText(path), bold: true);
         Add("新しいタブで開く(_E)", () => _vm.OpenInNewTab(path));
+        Add(PanesFromTabsHeader, () => PickPanesFromTabs(path));
         Add("お気に入りに追加(_F)", () => _vm.AddFavorite(path));
         menu.Items.Add(new Separator());
         Add("切り取り(_T)", () => ClipboardService.SetFiles(new[] { path }, cut: true));
@@ -1668,6 +1699,7 @@ public partial class MainWindow : Window
         Add("削除(_D)", () => TreeDelete(node), enabled: canModify);
         menu.Items.Add(new Separator());
         Add("パスをコピー(_A)", () => FolderActions.CopyPathText(new[] { path }));
+        Add("エクスプローラーで開く(_L)", () => FolderActions.OpenInExplorer(path));
         Add("ここでターミナルを開く(_I)", () => FolderActions.OpenTerminal(path));
         Add("プロパティ(_R)", () => FolderActions.ShowProperties(path));
         menu.Items.Add(new Separator());

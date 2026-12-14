@@ -195,6 +195,7 @@
         <Menu x:Name="MainMenu">
             <MenuItem Header="ファイル(_F)" SubmenuOpened="FileMenu_SubmenuOpened">
                 <MenuItem x:Name="MenuOpenTerminal" Header="ターミナルで開く(_T)" Click="MenuOpenTerminal_Click"/>
+                <MenuItem x:Name="MenuOpenExplorer" Header="エクスプローラーで開く(_L)" Click="MenuOpenExplorer_Click"/>
                 <MenuItem x:Name="MenuWinMerge" Header="WinMerge(_M)" Click="MenuWinMerge_Click"/>
                 <Separator/>
                 <MenuItem x:Name="MenuNew" Header="新規作成(_N)">

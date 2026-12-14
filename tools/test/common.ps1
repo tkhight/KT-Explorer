@@ -199,6 +199,8 @@ function Get-PathText { Get-Text (Find-ById 'PathBox') }
 # パス欄に入力して移動する。入力欄を書き換えるのではなく実際に打つので、表示の連動(OneWay バインド)は壊れない。
 # 移動できたこと(パス欄の表示が目的のパスと一致)を確認し、できなければ中止する。
 function Move-To([string]$path) {
+    # 起動の直後は、ウィンドウが出ていても、中の部品が画面要素にまだ現れないことがあるので、待つ
+    if (-not (Wait-Until { [bool](Find-ById 'PathBox') } 15000 200)) { Stop-Test 'the path box was not found' }
     $pb = Find-ById 'PathBox'
     Set-Foreground
     $pb.SetFocus(); Start-Sleep -Milliseconds 150

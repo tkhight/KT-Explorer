@@ -70,6 +70,8 @@ dotnet build src/KT_Explorer/KT_Explorer.csproj -o "$TEMP/kt_build_check"
 | タブから Windows の標準メニューを開く画面テスト(右クリックの「その他のオプション」、`Shift`+右クリック、標準メニューの「名前の変更」が入力画面になる、ペインタブ)。拡張(SVN など)の項目は押さない。マウスを実際に動かす | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_tab_shell_menu.ps1'` |
 | ピン留めとタブの色の画面テスト(タブの右クリックから留める・外す、移動で新しいタブ、色の線が画面に出る)。実際のマウスを使う | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_pin_color.ps1'` |
 | 旧「設定」の項目を振り分けた「表示」「ツール」メニューの画面テスト(項目の有無、オン/オフの切り替え、同じ名前のタブの親フォルダ名の表示と切り替え、「設定」ボタンが無いこと)。自動起動(レジストリ)は押さない | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_menu_settings.ps1'` |
+| 「エクスプローラーで開く」のロジック(起動の引数、自分で開いた窓を取り込まない記憶)。画面は出ない。エクスプローラーは起動しない | `& 'E:\KT_Applications\KT_Explorer\tools\test\logic_open_explorer.ps1'` |
+| 「エクスプローラーで開く」の画面テスト(フォルダ・ファイル・タブ・「ファイル」メニューから開く、取り込みがオンでも閉じない、外から開いた窓は取り込まれる)。エクスプローラーの窓が実際に開く。マウスを実際に動かす | `& 'E:\KT_Applications\KT_Explorer\tools\test\ui_open_explorer.ps1'` |
 | 中断したテストの後片付け(`%TEMP%\kt_test_*` を消す) | `& 'E:\KT_Applications\KT_Explorer\tools\test\cleanup.ps1'` |
 
 - 実行前に、上のビルドを行う。結果は `OK` / `NG` の行と、最後の `RESULT: ok=… ng=…`。
@@ -99,6 +101,7 @@ dotnet build src/KT_Explorer/KT_Explorer.csproj -o "$TEMP/kt_build_check"
   | 見た目(フラットなデザイン) | `ui_flat_style` `ui_flat_menu` `ui_toolbar_icons` |
   | フォルダのサイズ・記憶 | `ui_folder_size` `logic_cache` |
   | ショートカット(.lnk) | `logic_shortcut` `ui_shortcut` |
+  | エクスプローラーで開く・Explorer の取り込み | `logic_open_explorer` `ui_open_explorer` |
   | パス欄・パンくず・コピー | `logic_pathbar` `ui_copy_path` |
 - **ユーザーの指示**: KT_Explorer が起動していても、確認のために閉じてよい(ユーザーに閉じてもらうのを待たない)。画面テストは(`ui_pane_width.ps1` を除き)、起動中のアプリがあれば、先にウィンドウを閉じる操作(終了時の状態保存が走る)をしてから、残っていれば強制終了して、テストを続ける。閉じるのは、名前が `KT_Explorer` のプロセスだけ。テストのあと、ユーザーのアプリは自動では起動し直さないので、作業の報告で、閉じたことを伝え、再起動はユーザーに任せる。
 - **自動操作でメニューの項目を押した(`Invoke`)あとは、メニューのキー操作の状態が残って、最初のキー入力が吸われることがある**(`ui_viewmode` の手順 6 が、まれに落ちていた原因)。そのあとにキーで操作するテストは、項目が消えるまで待ち、期待する結果になるまで、キーを(最大 3 回)送り直す(`Wait-Until`)。`Esc` で抜けるのは、名前の入力中の編集を取り消してしまうことがあるので、避ける。

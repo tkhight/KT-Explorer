@@ -64,10 +64,13 @@ public partial class PaneCreateDialog : Window
     private List<int> _resultIndexes = new();
 
     /// <summary>既存タブから選ぶ。candidates: 候補のタブ。最初は何もチェックしない(同じフォルダのタブが複数あると、意図しないものまで選ばれるため)。戻り値は、選んだ候補の番号(キャンセルなら null)。</summary>
-    public static List<int>? PickTabs(Window owner, IReadOnlyList<PaneChoice> candidates)
+    /// <param name="checkFirst">右クリックから開いたとき: 先頭の候補(右クリックしたフォルダ)に、最初からチェックを付ける。</param>
+    public static List<int>? PickTabs(Window owner, IReadOnlyList<PaneChoice> candidates, bool checkFirst = false)
     {
         var dlg = new PaneCreateDialog { Owner = owner, _tabMode = true, Title = "指定ペイン: 既存タブから選択" };
-        dlg.HeaderText.Text = $"ペインにするタブにチェックを付けてください({PaneRequest.Min} つか {PaneRequest.Max} つ)。";
+        dlg.HeaderText.Text = $"ペインにするタブにチェックを付けてください({PaneRequest.Min} つか {PaneRequest.Max} つ)。"
+            + (checkFirst ? "\n先頭の行(右クリックしたフォルダ)が、1 番目のペインになります。" : "");
+        if (checkFirst && candidates.Count > 0) candidates[0].IsChecked = true;
         dlg._choices.AddRange(candidates);
         dlg.TabList.ItemsSource = dlg._choices;
         dlg.TabList.Visibility = Visibility.Visible;

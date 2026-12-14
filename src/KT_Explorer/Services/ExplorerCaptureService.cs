@@ -37,6 +37,24 @@ public sealed class ExplorerCaptureService : IDisposable
 
     public ExplorerCaptureService() => _callback = OnWinEvent;
 
+    // KT_Explorer が自分で開くエクスプローラーの窓(「エクスプローラーで開く」)は、取り込まずに残す。
+    // 窓が現れるまでの間だけ覚えておき、1 回使ったら忘れる(そのあと利用者が開いた窓は、今までどおり取り込む)。
+    private static readonly TimeSpan IgnoreTime = TimeSpan.FromSeconds(15);
+    private static readonly List<(string Folder, DateTime Until)> _ignored = new();
+
+    /// <summary>これから現れる、folder を表示する窓を 1 つ、取り込まない。</summary>
+    internal static void Ignore(string folder) => _ignored.Add((folder.TrimEnd('\\'), DateTime.UtcNow + IgnoreTime));
+
+    /// <summary>folder の窓が、取り込まないことにしてあるものなら true(記憶は消す)。</summary>
+    internal static bool TakeIgnored(string folder)
+    {
+        _ignored.RemoveAll(i => i.Until < DateTime.UtcNow);
+        int index = _ignored.FindIndex(i => string.Equals(i.Folder, folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+        if (index < 0) return false;
+        _ignored.RemoveAt(index);
+        return true;
+    }
+
     public bool Enabled
     {
         get => _hook != IntPtr.Zero;
@@ -73,6 +91,7 @@ public sealed class ExplorerCaptureService : IDisposable
             if (result.Path != null)
             {
                 Finish(timer, hwnd);
+                if (TakeIgnored(result.Path)) return; // 自分で開いた窓は、そのまま残す
                 PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                 FolderCaptured?.Invoke(result.Path);
             }

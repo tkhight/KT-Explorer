@@ -102,6 +102,16 @@ try {
         Send-Keys '{ESC}' 800
     }
 }
+catch {
+    Write-Output "error: $($_.Exception.Message)`n$($_.ScriptStackTrace)"
+    # 原因を調べるための状態: このアプリのウィンドウと、探した側のウィンドウの中の入力欄
+    foreach ($w in $global:Kt.Root.FindAll('Children', $global:Kt.PidCond)) {
+        $c = $w.Current
+        Write-Output "window: name='$($c.Name)' class='$($c.ClassName)' rect=$($c.BoundingRectangle) elements=$($w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition).Count)"
+    }
+    Write-Output "searched: name='$($global:Kt.Win.Current.Name)' edits=$((Find-All 'Edit' | ForEach-Object { $_.Current.AutomationId }) -join ',') foreground-is-app=$([KtWin]::ForegroundPid() -eq $global:Kt.Proc.Id)"
+    throw
+}
 finally {
     Stop-KtApp
     Remove-TestDir $d
