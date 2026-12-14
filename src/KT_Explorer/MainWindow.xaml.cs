@@ -536,6 +536,14 @@ public partial class MainWindow : Window
     // Ctrl+F: 絞込欄へ / Ctrl+L: パス欄へ
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // ペインにするタブを選んでいる間の Esc は、選択をやめる(入力欄では、今までどおり)
+        if (e.Key == Key.Escape && _vm.IsPickingPanes && !IsTextEditing())
+        {
+            _vm.CancelPanePick();
+            e.Handled = true;
+            return;
+        }
+
         if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
         if (e.Key == Key.Tab)
         {
@@ -1042,6 +1050,14 @@ public partial class MainWindow : Window
     {
         var tab = (e.OriginalSource as DependencyObject) is { } d ? FindAncestor<ListBoxItem>(d)?.DataContext as TabBase : null;
 
+        // ペインにするタブを選んでいる間: 左クリックは中身の表示と選択の切り替えだけ(タブの移動・並べ替えはしない)
+        if (_vm.IsPickingPanes && tab != null)
+        {
+            if (e.ChangedButton == MouseButton.Left) _vm.ClickPickTab(tab);
+            e.Handled = true;
+            return;
+        }
+
         // 中クリックで閉じる
         if (e.ChangedButton == MouseButton.Middle && tab != null)
         {
@@ -1203,6 +1219,7 @@ public partial class MainWindow : Window
     private void TabItem_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.DataContext is not TabBase tab) return;
+        if (_vm.IsPickingPanes) { e.Handled = true; return; } // ペインにするタブを選んでいる間は、メニューを出さない
 
         // Shift+右クリック: タブのメニューを出さず、Windows 標準のメニュー(SVN などの拡張項目つき)を直接出す(一覧・ツリーと同じ)
         if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0
@@ -1231,6 +1248,9 @@ public partial class MainWindow : Window
         // ほかに選べるタブが無ければ、使えない
         panes.IsEnabled = tab is PaneTabViewModel || _vm.PaneCandidates().Count >= PaneRequest.Min;
         menu.Items.Add(panes);
+        var clickPanes = TabFolderMenuItem(tab, PanesByClickHeader, f => _vm.StartPanePick(f.Path, f));
+        clickPanes.IsEnabled = panes.IsEnabled;
+        menu.Items.Add(clickPanes);
         string? tabPath = tab switch { FolderTabViewModel f => f.Path, PaneTabViewModel p => p.ActivePane?.Path, _ => null };
         menu.Items.Add(CopyPathItem("パスをコピー", tabPath ?? ""));
         menu.Items.Add(new Separator());
@@ -1428,6 +1448,17 @@ public partial class MainWindow : Window
     /// <summary>右クリックメニューの「ペインを作成(既存タブから選択)」の見出し(一覧・ツリー・タブで共通)。</summary>
     internal const string PanesFromTabsHeader = "ペインを作成(既存タブから選択)(_S)…";
 
+    /// <summary>右クリックメニューの「ペインを作成(タブをクリックして選択)」の見出し(一覧・ツリー・タブで共通)。</summary>
+    internal const string PanesByClickHeader = "ペインを作成(タブをクリックして選択)(_K)";
+
+    private void PickCancel_Click(object sender, RoutedEventArgs e) => _vm.CancelPanePick();
+
+    private void PickCreate_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_vm.CreatePickedPanes())
+            MessageBox.Show("ペインを作れませんでした(フォルダが見つからないタブがあります)。", "KT_Explorer");
+    }
+
     /// <summary>
     /// 「既存タブから選択」のダイアログを出して、ペインを作る。firstPath を指定すると(右クリックから)、
     /// そのフォルダを 1 番目にしてチェックを付けた状態で開く。メニューが閉じてから出す。
@@ -1455,6 +1486,9 @@ public partial class MainWindow : Window
         var fromTab = new MenuItem { Header = "既存タブから選択…", IsEnabled = _vm.PaneCandidates().Count >= PaneRequest.Min };
         fromTab.Click += (_, _) => PickPanesFromTabs();
         menu.Items.Add(fromTab);
+        var byClick = new MenuItem { Header = "タブをクリックして選択", IsEnabled = fromTab.IsEnabled };
+        byClick.Click += (_, _) => _vm.StartPanePick();
+        menu.Items.Add(byClick);
 
         var browse = new MenuItem { Header = "フォルダを指定…" };
         browse.Click += (_, _) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
@@ -1682,6 +1716,7 @@ public partial class MainWindow : Window
         Add("開く(_O)", () => _vm.NavigateToText(path), bold: true);
         Add("新しいタブで開く(_E)", () => _vm.OpenInNewTab(path));
         Add(PanesFromTabsHeader, () => PickPanesFromTabs(path));
+        Add(PanesByClickHeader, () => _vm.StartPanePick(path));
         Add("お気に入りに追加(_F)", () => _vm.AddFavorite(path));
         menu.Items.Add(new Separator());
         Add("切り取り(_T)", () => ClipboardService.SetFiles(new[] { path }, cut: true));

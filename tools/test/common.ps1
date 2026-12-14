@@ -200,7 +200,15 @@ function Get-PathText { Get-Text (Find-ById 'PathBox') }
 # 移動できたこと(パス欄の表示が目的のパスと一致)を確認し、できなければ中止する。
 function Move-To([string]$path) {
     # 起動の直後は、ウィンドウが出ていても、中の部品が画面要素にまだ現れないことがあるので、待つ
-    if (-not (Wait-Until { [bool](Find-ById 'PathBox') } 15000 200)) { Stop-Test 'the path box was not found' }
+    if (-not (Wait-Until { [bool](Find-ById 'PathBox') } 15000 200)) {
+        # 原因を調べるための状態: このアプリの全ウィンドウと、探しているウィンドウ
+        foreach ($w in $global:Kt.Root.FindAll('Children', $global:Kt.PidCond)) {
+            $c = $w.Current
+            Write-Host "window: name='$($c.Name)' class='$($c.ClassName)' handle=$($c.NativeWindowHandle) rect=$($c.BoundingRectangle) elements=$($w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition).Count)"
+        }
+        Write-Host "searched: name='$($global:Kt.Win.Current.Name)' class='$($global:Kt.Win.Current.ClassName)' handle=$($global:Kt.Win.Current.NativeWindowHandle)"
+        Stop-Test 'the path box was not found'
+    }
     $pb = Find-ById 'PathBox'
     Set-Foreground
     $pb.SetFocus(); Start-Sleep -Milliseconds 150

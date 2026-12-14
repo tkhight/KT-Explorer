@@ -191,6 +191,71 @@ try {
     $boxes = Dlg-CheckBoxes $dlg
     Check "11) from a tab: its row is first and checked, no extra row ($($boxes.Count) / $tabRows)" (($boxes.Count -eq $tabRows) -and ($boxes[0].Current.Name -like "*—  $d") -and (Is-On $boxes[0]) -and (@($boxes | Where-Object { Is-On $_ }).Count -eq 1))
     Cancel-Dialog $dlg
+
+    # ── タブをクリックして選ぶ。タブが画面の外へ出ないように、起動し直してから
+    Stop-KtApp
+    Start-KtApp
+    Move-To "$d\a"
+    Set-Foreground; Send-Keys '^t' 700; Move-To "$d\b"
+    Set-Foreground; Send-Keys '^t' 700; Move-To "$d\c"
+
+    function Tab-Items { @(Find-All 'ListItem' | Where-Object { $_.Current.Name -like '*TabViewModel*' }) }
+    function Tab-Texts($tab) {
+        $isText = New-Object Windows.Automation.PropertyCondition($global:Kt.A::ControlTypeProperty, [Windows.Automation.ControlType]::Text)
+        @($tab.FindAll('Descendants', $isText) | ForEach-Object { $_.Current.Name })
+    }
+    function Tab-Of([string]$title) { Tab-Items | Where-Object { (Tab-Texts $_) -ccontains $title } | Select-Object -First 1 }
+    function Number-Of([string]$title) { "$(Tab-Texts (Tab-Of $title) | Where-Object { $_ -match '^[123]$' })" }
+    function Mouse-Tab([string]$title, [int]$down, [int]$up) {
+        $r = (Tab-Of $title).Current.BoundingRectangle
+        Assert-AppForeground
+        [void][KtWin]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300
+        [KtWin]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [KtWin]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 600
+    }
+    function Click-Tab([string]$title) { Mouse-Tab $title 2 4 }
+    function Pick-Text { $t = Find-ById 'PickText'; if ($t) { $t.Current.Name } else { '' } }
+
+    # ── 12) 「指定ペイン」→「タブをクリックして選択」
+    $before = Pane-Tab-Count
+    Open-SpecifyMenu 'タブをクリックして選択'
+    $create = Find-ById 'PickCreateButton'
+    Check "12) the guide bar appears and 作成 is disabled ($(Pick-Text))" (((Pick-Text) -like '*選択 0 / 3') -and $create -and (-not $create.Current.IsEnabled))
+    Click-Tab 'b'; Click-Tab 'a'
+    Check "12) numbers follow the click order (b=$(Number-Of 'b') a=$(Number-Of 'a'))" (((Number-Of 'b') -eq '1') -and ((Number-Of 'a') -eq '2') -and (Find-ById 'PickCreateButton').Current.IsEnabled)
+    Check "12) clicking a tab shows its contents (path: $(Get-PathText))" ((Get-PathText) -eq "$d\a")
+    Click-Tab 'b'
+    Check "12) going back to a picked tab shows it and keeps the number (b=$(Number-Of 'b'), path: $(Get-PathText))" (((Number-Of 'b') -eq '1') -and ((Get-PathText) -eq "$d\b"))
+    Click-Tab 'b'
+    Check "12) clicking the shown tab again removes its number (b=$(Number-Of 'b') a=$(Number-Of 'a'))" (((Number-Of 'b') -eq '') -and ((Number-Of 'a') -eq '1'))
+    Click-Tab 'a'; Click-Tab 'a'; Click-Tab 'b'; Click-Tab 'a'   # a を外して、b → a の順に選び直す
+    Check "12) picked again in the order b, a (b=$(Number-Of 'b') a=$(Number-Of 'a'))" (((Number-Of 'b') -eq '1') -and ((Number-Of 'a') -eq '2'))
+
+    # ── 13) 選んでいる間は、中クリックで閉じず、右クリックのメニューも出ない
+    $count = (Tab-Items).Count
+    Mouse-Tab 'b' 0x20 0x40
+    Mouse-Tab 'b' 8 16
+    Check '13) middle click does not close, right click shows no menu' (((Tab-Items).Count -eq $count) -and (-not (Find-AppMenuItem 'タブを閉じる')))
+
+    # ── 14) 「作成」: クリックした順(b │ a)のペインタブ
+    Press (Find-ById 'PickCreateButton')
+    $names = Tab-Items | Where-Object { (Tab-Texts $_) -contains 'b │ a' }
+    Check '14) 作成 adds the panes in the clicked order and leaves the mode' (((Pane-Tab-Count) -eq $before + 1) -and [bool]$names -and (-not (Find-ById 'PickText')))
+
+    # ── 15) 一覧のフォルダを右クリック → 1 番目に入る。Esc でやめる
+    Set-Foreground; Send-Keys '^t' 700; Move-To $d
+    $row = Find-All 'DataItem' | Where-Object { $_.FindFirst('Descendants', $byName) } | Select-Object -First 1
+    if (-not $row) { Stop-Test 'the folder row was not found' }
+    $r = $row.Current.BoundingRectangle
+    Right-ClickAt ([int]$r.X + 40) ([int]($r.Y + $r.Height / 2))
+    $m = Find-AppMenuItem 'ペインを作成(タブをクリックして選択)(K)'
+    if (-not $m) { Stop-Test 'the pick-by-click item was not found' }
+    $m.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 900
+    Check "15) from a list folder, that folder is number 1 ($(Pick-Text))" ((Pick-Text) -like '*選択 1 / 3(1: a)')
+    Click-Tab 'c'
+    Check "15) the next tab is number 2 ($(Number-Of 'c'))" ((Number-Of 'c') -eq '2')
+    Send-Keys '{ESC}' 700
+    Check '15) Esc leaves the mode and clears the numbers' ((-not (Find-ById 'PickText')) -and ((Number-Of 'c') -eq ''))
 }
 catch {
     Write-Output "error: $($_.Exception.Message)`n$($_.ScriptStackTrace)"
