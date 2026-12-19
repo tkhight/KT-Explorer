@@ -40,6 +40,31 @@ try {
     Click-Point $x $y
     Check '3) click on the blank area commits' ((Test-Path -LiteralPath (Join-Path $d 'bbb.txt')) -and -not (Test-Path -LiteralPath (Join-Path $d 'aaa.txt')))
     Check '3) edit box closed' (-not (Get-InlineEdit))
+
+    # ── 4) 入力欄を出してすぐ、選択されている文字の上からドラッグすると、その範囲を選び直せる(クリックで解除しなくてよい)
+    $rows = Find-All 'DataItem'
+    $rows[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); $rows[0].SetFocus(); Start-Sleep -Milliseconds 400
+    Send-Keys '{F2}' 1200
+    Send-Text 'abcdefghijklmnopqrst'; Send-Keys '{ENTER}' 1500   # 拡張子は選択の外なので、残る
+    $rows = Find-All 'DataItem'
+    $rows[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); $rows[0].SetFocus(); Start-Sleep -Milliseconds 400
+    Send-Keys '{F2}' 1200
+    $e = Get-InlineEdit
+    if (-not $e -or -not $e.Current.HasKeyboardFocus -or (Get-Text $e) -ne 'abcdefghijklmnopqrst.txt') { Stop-Test "F2 edit not as expected (text='$(Get-Text $e)')" }
+    $tp = $e.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern)
+    $before = $tp.GetSelection()[0].GetText(-1)
+    if ($before -ne 'abcdefghijklmnopqrst') { Stop-Test "unexpected initial selection '$before'" }
+    $rc = $tp.GetSelection()[0].GetBoundingRectangles()[0]
+    $y = [int]($rc.Y + $rc.Height / 2); $from = [int]($rc.X + $rc.Width * 0.25); $to = [int]($rc.X + $rc.Width * 0.7)
+    Assert-AppForeground
+    [void][KtWin]::SetCursorPos($from, $y); Start-Sleep -Milliseconds 700
+    [KtWin]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 100
+    foreach ($i in 1..8) { [void][KtWin]::SetCursorPos([int]($from + ($to - $from) * $i / 8), $y); [KtWin]::mouse_event(1, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }
+    [KtWin]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 800
+    $e = Get-InlineEdit
+    $part = if ($e) { $e.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).GetSelection()[0].GetText(-1) } else { '(the box closed)' }
+    Check "4) dragging over the selected text selects that range (selected: '$part')" ($part.Length -ge 4 -and $part.Length -le 16 -and 'abcdefghijklmnopqrst'.Contains($part))
+    Send-Keys '{ESC}' 800
 }
 finally {
     Stop-KtApp
