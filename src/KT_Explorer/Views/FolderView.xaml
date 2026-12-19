@@ -75,6 +75,7 @@
                            TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34"/>
                 <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EditBoxStyle}"
                          Margin="0,2,0,0" Padding="1,0" TextAlignment="Center"
+                         PreviewMouseLeftButtonDown="EditBox_PreviewMouseLeftButtonDown"
                          IsVisibleChanged="EditBox_IsVisibleChanged" KeyDown="EditBox_KeyDown"
                          PreviewTextInput="EditBox_PreviewTextInput" LostKeyboardFocus="EditBox_LostKeyboardFocus"/>
             </StackPanel>
@@ -91,6 +92,7 @@
                            TextTrimming="CharacterEllipsis" MaxWidth="190"/>
                 <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EditBoxStyle}"
                          MinWidth="150" Padding="1,0"
+                         PreviewMouseLeftButtonDown="EditBox_PreviewMouseLeftButtonDown"
                          IsVisibleChanged="EditBox_IsVisibleChanged" KeyDown="EditBox_KeyDown"
                          PreviewTextInput="EditBox_PreviewTextInput" LostKeyboardFocus="EditBox_LostKeyboardFocus"/>
             </StackPanel>
@@ -171,6 +173,7 @@
                                     </TextBlock>
                                     <!-- 名前の直接編集(エクスプローラーと同じ: 拡張子を除いて選択、Enter で確定、Esc で取り消し) -->
                                     <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" MinWidth="180" Padding="1,0"
+                                             PreviewMouseLeftButtonDown="EditBox_PreviewMouseLeftButtonDown"
                                              IsVisibleChanged="EditBox_IsVisibleChanged" KeyDown="EditBox_KeyDown"
                                              PreviewTextInput="EditBox_PreviewTextInput" LostKeyboardFocus="EditBox_LostKeyboardFocus">
                                         <TextBox.Style>

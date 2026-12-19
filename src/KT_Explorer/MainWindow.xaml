@@ -467,6 +467,7 @@
                             </TextBlock>
                             <!-- 名前の直接編集(エクスプローラーと同じ: 全選択、Enter で確定、Esc で取り消し) -->
                             <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" MinWidth="120" Padding="1,0"
+                                     PreviewMouseLeftButtonDown="TreeEditBox_PreviewMouseLeftButtonDown"
                                      Loaded="TreeEditBox_Loaded" IsVisibleChanged="TreeEditBox_IsVisibleChanged" KeyDown="TreeEditBox_KeyDown"
                                      PreviewTextInput="TreeEditBox_PreviewTextInput" LostKeyboardFocus="TreeEditBox_LostKeyboardFocus">
                                 <TextBox.Style>

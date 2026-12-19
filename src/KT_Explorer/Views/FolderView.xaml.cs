@@ -476,6 +476,8 @@ public partial class FolderView : UserControl
         });
     }
 
+    private void EditBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => NameBoxSelection.RestartOnPress(sender, e);
+
     private void EditBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (sender is not TextBox { DataContext: FileEntry entry } box) return;

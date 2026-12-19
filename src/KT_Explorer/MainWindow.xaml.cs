@@ -1577,6 +1577,8 @@ public partial class MainWindow : Window
         });
     }
 
+    private void TreeEditBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => Views.NameBoxSelection.RestartOnPress(sender, e);
+
     private void TreeEditBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (sender is not TextBox { DataContext: TreeNodeViewModel node }) return;
