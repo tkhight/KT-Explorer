@@ -82,6 +82,13 @@ try {
     $r = Run-Search $d 'content:'
     Check 'search: an empty content: is reported, not run as "everything"' (($r.Names.Count -eq 0) -and ($r.Status -like '*解釈*'))
 
+    # ── 入力が止まったときに、自動で検索してよい入力か
+    $auto = $FT.GetMethod('ShouldAutoSearch', [Reflection.BindingFlags]'NonPublic,Public,Static')
+    function Auto([string]$text) { [bool]$auto.Invoke($null, [object[]]@($text)) }
+    Check 'auto search: a name or a condition runs by itself' ((Auto 'memo') -and (Auto '*.txt') -and (Auto 'type:画像') -and (Auto 'memo size:>1KB'))
+    Check 'auto search: content: waits for Enter' ((-not (Auto 'content:world')) -and (-not (Auto '中身:ラベル')) -and (-not (Auto 'ext:md content:world')))
+    Check 'auto search: nothing readable yet (size: while typing, blank) does not run' ((-not (Auto 'size:')) -and (-not (Auto '   ')))
+
     # ── 絞込欄では、中身の条件は使えない(読み込みが重いため)
     $q = $FQ.GetMethod('Parse').Invoke($null, [object[]]@('content:world', [datetime]::Now, $false))
     Check 'filter box: content: is not applied (reported as a problem) and nothing is hidden' (($q.Problems.Count -eq 1) -and $q.IsEmpty)

@@ -379,6 +379,42 @@ public partial class FolderTabViewModel : TabBase
 
     // ───────── 再帰検索 ─────────
 
+    /// <summary>検索欄の入力が止まってから、自動で検索するまでの時間。</summary>
+    internal static readonly TimeSpan AutoSearchDelay = TimeSpan.FromMilliseconds(500);
+
+    private System.Windows.Threading.DispatcherTimer? _searchTimer;
+
+    // 入力が止まったら自動で検索する。欄を空にしたら、すぐ通常の一覧に戻る
+    partial void OnSearchTextChanged(string value)
+    {
+        _searchTimer?.Stop();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            if (_showingSearch) Reload();
+            return;
+        }
+        if (_searchTimer == null)
+        {
+            _searchTimer = new System.Windows.Threading.DispatcherTimer { Interval = AutoSearchDelay };
+            _searchTimer.Tick += (_, _) =>
+            {
+                _searchTimer.Stop();
+                if (!_disposed && ShouldAutoSearch(SearchText)) _ = SearchAsync();
+            };
+        }
+        _searchTimer.Start();
+    }
+
+    /// <summary>
+    /// 自動で検索してよい入力か。ファイルの中身の条件(content:)は、読み込みが重いので Enter を待つ。
+    /// 条件が 1 つも読み取れない入力途中(size: など)では、今の一覧をそのままにする。
+    /// </summary>
+    internal static bool ShouldAutoSearch(string text)
+    {
+        var query = FilterQuery.Parse(text.Trim(), DateTime.Now, allowContent: true);
+        return !query.IsEmpty && !query.HasContent;
+    }
+
     /// <summary>現在のフォルダ以下を再帰検索し、結果を一覧に表示する。空入力なら通常の一覧に戻る。</summary>
     public async Task SearchAsync()
     {
@@ -427,6 +463,7 @@ public partial class FolderTabViewModel : TabBase
     /// <summary>実行中の検索を中断し、検索表示を消す。</summary>
     public void CancelSearch()
     {
+        _searchTimer?.Stop(); // 予約した自動の検索も取り消す(Enter・移動・タブを閉じる)
         _searchCts?.Cancel();
         _searchCts = null;
         _showingSearch = false;
