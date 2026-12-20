@@ -715,6 +715,14 @@ public partial class MainWindow : Window
 
     // ───────── 絞込 / 検索 ─────────
 
+    // 絞込・検索の欄の ×。文字を消すと、検索結果を表示中なら通常の一覧に戻る
+    private void ClearTextBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { TemplatedParent: TextBox box }) return;
+        box.Clear();
+        box.Focus();
+    }
+
     private void FilterBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && _vm.CurrentFolder != null) { _vm.CurrentFolder.FilterText = ""; e.Handled = true; }

@@ -61,6 +61,33 @@ try {
     Check '7) the list is still the search result (the subfolder file is shown by its relative path)' (Has-Text 'sub\hello.txt')
     # 新しい名前(renamed2.txt)は、検索語(hello)に合わないので、再検索した結果から外れる(結果は、いまの状態を表す)
     Check '7) the renamed file no longer matches the query, so the result now has 1 row' (((Row-Count) -eq 1) -and -not (Has-Text 'renamed2.txt'))
+
+    # ── 8) 検索欄の × : 文字が消えて、通常の一覧に戻る
+    function Press-Clear([string]$id) {
+        $b = Find-ById $id
+        if (-not $b) { Stop-Test "the clear button '$id' was not found" }
+        Click-Element $b
+    }
+    Press-Clear 'ClearSearchButton'
+    [void](Wait-Until { (Row-Count) -eq 2 -and (Has-Text 'renamed2.txt') } 4000 200)
+    Check '8) × clears the search box and shows the folder again' (((Get-Text (Find-ById 'SearchBox')) -eq '') -and (Has-Text 'renamed2.txt') -and -not (Has-Text 'sub\hello.txt'))
+    Check '8) × is hidden while the box is empty' (-not (Find-ById 'ClearSearchButton'))
+
+    # ── 9) 検索欄は、Enter を押さなくても、入力が止まると検索する
+    (Find-ById 'SearchBox').SetFocus(); Start-Sleep -Milliseconds 300
+    Send-Text 'hello'
+    [void](Wait-Until { Has-Text 'sub\hello.txt' } 5000 200)
+    Check '9) the search runs without Enter' ((Has-Text 'sub\hello.txt') -and ((Row-Count) -eq 1))
+    Send-Keys '^a' 200; Send-Keys '{BACKSPACE}' 800
+    [void](Wait-Until { Has-Text 'renamed2.txt' } 4000 200)
+    Check '9) deleting the text returns to the folder' ((Has-Text 'renamed2.txt') -and -not (Has-Text 'sub\hello.txt'))
+
+    # ── 10) 絞込欄の ×
+    Move-To $files
+    Set-Foreground; Send-Keys '^f' 500; Send-Text 'png'; Start-Sleep -Milliseconds 800
+    Check '10) the filter keeps the 2 png files' ((Row-Count) -eq 2)
+    Press-Clear 'ClearFilterButton'
+    Check '10) × clears the filter: all 4' (((Row-Count) -eq 4) -and ((Get-Text (Find-ById 'FilterBox')) -eq ''))
 }
 finally {
     Stop-KtApp
