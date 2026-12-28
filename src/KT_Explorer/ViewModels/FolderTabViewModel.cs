@@ -345,6 +345,16 @@ public partial class FolderTabViewModel : TabBase
         SetPath(normalized);
     }
 
+    // ピン留めしたら、戻る・進むの履歴を捨てる(留めたタブが、戻る・進むで別のフォルダへ動かないように)。外しても戻らない
+    protected override void OnPinChanged(bool pinned)
+    {
+        if (!pinned) return;
+        _back.Clear();
+        _forward.Clear();
+        CanGoBack = false;
+        CanGoForward = false;
+    }
+
     public void GoBack()
     {
         if (_back.Count == 0) return;
