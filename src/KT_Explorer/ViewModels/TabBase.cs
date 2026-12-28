@@ -15,6 +15,11 @@ public abstract partial class TabBase : ObservableObject, IDisposable
     /// <summary>ピン留め。ピン留めされたフォルダタブは、そこから別のフォルダへ移動すると、移動先を新しいタブで開く(ペインタブは対象外)。</summary>
     [ObservableProperty] private bool _isPinned;
 
+    partial void OnIsPinnedChanged(bool value) => OnPinChanged(value);
+
+    /// <summary>ピン留めを付けた・外した(タブの種類ごとの後始末)。</summary>
+    protected virtual void OnPinChanged(bool pinned) { }
+
     /// <summary>タブの色(<see cref="TabColors.Palette"/> の #RRGGBB)。色なしは null。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TabColorBrush))]

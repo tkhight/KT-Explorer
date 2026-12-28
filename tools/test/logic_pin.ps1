@@ -89,6 +89,19 @@ try {
     $vm.SelectedGroup = $vm.Groups[0]
     $vm.OpenInNewTab("$d\home"); $pinTab = $vm.SelectedTab
 
+    # ── 6c) ピン留めすると、戻る・進むの履歴を捨てる(留めたタブが、戻る・進むで別のフォルダへ動かないように)
+    $pinTab.NavigateTo("$d\other"); $pinTab.NavigateTo("$d\third"); $pinTab.GoBack()   # 戻る・進むの両方がある状態
+    if (-not ($pinTab.CanGoBack -and $pinTab.CanGoForward)) { Stop-Test 'the tab has no back/forward history to drop' }
+    $vm.TogglePin($pinTab)
+    Check '6c) pinning drops the back and forward history' ((-not $pinTab.CanGoBack) -and (-not $pinTab.CanGoForward))
+    $pinTab.GoBack()
+    Check '6c) back does not move the pinned tab' ($pinTab.Path -eq "$d\other")
+    $pinTab.GoForward()
+    Check '6c) forward does not move the pinned tab' ($pinTab.Path -eq "$d\other")
+    $vm.TogglePin($pinTab)
+    Check '6c) unpinning does not bring the history back' ((-not $pinTab.CanGoBack) -and (-not $pinTab.CanGoForward))
+    $pinTab.NavigateTo("$d\home")
+
     # ── 7) 色: 設定・取り消し・パレット以外は色なし
     $vm.SetTabColor($pinTab, '#E5484D')
     Check '7) color is set' ($pinTab.TabColor -eq '#E5484D')
